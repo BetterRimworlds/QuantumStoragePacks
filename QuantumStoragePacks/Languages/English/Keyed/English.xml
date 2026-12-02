@@ -5,6 +5,10 @@
     <BRW_QSP_MovePackNotOnMap>Pack is not on a map.</BRW_QSP_MovePackNotOnMap>
     <BRW_QSP_NoReachableHauler>No reachable colonist can move this pack right now.</BRW_QSP_NoReachableHauler>
 
+    <BRW_QSP_RechargeNowLabel>Recharge now</BRW_QSP_RechargeNowLabel>
+    <BRW_QSP_RechargeNowNoPad>{0}: No available powered charging pad</BRW_QSP_RechargeNowNoPad>
+    <BRW_QSP_RechargeNowCannotHaul>{0}: Incapable of hauling</BRW_QSP_RechargeNowCannotHaul>
+
     <BRW_QSP_EmptyPackLabel>Empty Pack</BRW_QSP_EmptyPackLabel>
     <BRW_QSP_EmptyPackDesc>Empty all stored contents directly onto the floor around this pack. Items that cannot fit will remain in the pack.</BRW_QSP_EmptyPackDesc>
     <BRW_QSP_PackEmptyDisabled>Pack is empty.</BRW_QSP_PackEmptyDisabled>

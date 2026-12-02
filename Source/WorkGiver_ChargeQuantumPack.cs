@@ -54,6 +54,19 @@ public class WorkGiver_ChargeQuantumPack : WorkGiver_Scanner
             return null;
         }
 
+        return FindNearestAvailablePad(pawn, pack, pawn.NormalMaxDanger());
+    }
+
+    internal static Building_QuantumChargingPad FindNearestAvailablePad(
+        Pawn pawn,
+        Thing_QuantumStoragePack pack,
+        Danger maxDanger)
+    {
+        if (pawn == null || pack == null || !pack.Spawned || pawn.Map == null)
+        {
+            return null;
+        }
+
         Building_QuantumChargingPad nearest = null;
         float nearestDistance = float.MaxValue;
         foreach (Building building in pawn.Map.listerBuildings.AllBuildingsColonistOfDef(
@@ -68,7 +81,7 @@ public class WorkGiver_ChargeQuantumPack : WorkGiver_Scanner
             if (distance < nearestDistance
                 && JobDriver_ChargeQuantumPack.CanDeliverTo(pawn, pack, pad, pad.Position)
                 && pawn.CanReserve(pad.Position)
-                && pawn.CanReach(pad, PathEndMode.Touch, pawn.NormalMaxDanger()))
+                && pawn.CanReach(pad, PathEndMode.Touch, maxDanger))
             {
                 nearest = pad;
                 nearestDistance = distance;

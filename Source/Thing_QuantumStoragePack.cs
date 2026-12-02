@@ -161,6 +161,90 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
         yield return moveAction;
     }
 
+    public override IEnumerable<FloatMenuOption> GetFloatMenuOptions(Pawn selPawn)
+    {
+        foreach (FloatMenuOption option in base.GetFloatMenuOptions(selPawn))
+        {
+            yield return option;
+        }
+
+        CompQuantumStoragePack comp = this.PackComp;
+        if (selPawn == null
+            || !this.Spawned
+            || this.Map == null
+            || comp == null
+            || !comp.NeedsCharge
+            || comp.ChargingPad != null)
+        {
+            yield break;
+        }
+
+        string label = "BRW_QSP_RechargeNowLabel".Translate();
+
+        if (selPawn.WorkTagIsDisabled(WorkTags.Hauling)
+            || !selPawn.health.capacities.CapableOf(PawnCapacityDefOf.Manipulation))
+        {
+            yield return new FloatMenuOption(
+                "BRW_QSP_RechargeNowCannotHaul".Translate(label),
+                null
+            );
+            yield break;
+        }
+
+        if (!selPawn.CanReach(this, PathEndMode.ClosestTouch, Danger.Deadly))
+        {
+            yield return new FloatMenuOption($"{label}: {"NoPath".Translate()}", null);
+            yield break;
+        }
+
+        if (!selPawn.CanReserve(this, 1, -1))
+        {
+            yield return new FloatMenuOption($"{label}: {"Reserved".Translate()}", null);
+            yield break;
+        }
+
+        Building_QuantumChargingPad pad = WorkGiver_ChargeQuantumPack.FindNearestAvailablePad(
+            selPawn,
+            this,
+            Danger.Deadly
+        );
+        if (pad == null)
+        {
+            yield return new FloatMenuOption("BRW_QSP_RechargeNowNoPad".Translate(label), null);
+            yield break;
+        }
+
+        yield return FloatMenuUtility.DecoratePrioritizedTask(
+            new FloatMenuOption(
+                label,
+                () =>
+                {
+                    Building_QuantumChargingPad targetPad = WorkGiver_ChargeQuantumPack.FindNearestAvailablePad(
+                        selPawn,
+                        this,
+                        Danger.Deadly
+                    );
+                    if (targetPad == null)
+                    {
+                        return;
+                    }
+
+                    Job job = JobMaker.MakeJob(
+                        QuantumChargingDefOf.BRW_ChargeQuantumPack,
+                        this,
+                        targetPad,
+                        targetPad.Position
+                    );
+                    job.count = 1;
+                    selPawn.jobs.TryTakeOrderedJob(job, JobTag.Misc);
+                },
+                MenuOptionPriority.High
+            ),
+            selPawn,
+            this
+        );
+    }
+
     private void BeginMoveTargeting()
     {
         Map map = this.Map;
