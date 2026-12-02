@@ -31,10 +31,8 @@ public class CompProperties_QuantumStoragePack : CompProperties
     public float ejectKgPerWatt = 1f;
     public float chargePerHour = 250f;
 
-    // Defaults for portable packs. Legacy building packs still use
-    // def.building.defaultStorageSettings, so these only affect item packs.
+    // Legacy building packs use def.building.defaultStorageSettings instead.
     public StoragePriority defaultStoragePriority = StoragePriority.Preferred;
-    public List<ThingCategoryDef> defaultStorageCategories;
 
     public CompProperties_QuantumStoragePack()
     {
@@ -401,7 +399,15 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     {
         if (this.InnerContainer.Count == 0)
         {
-            this.storedDef = null;
+            // An already-empty pack can be configured for its next delivery.
+            if (this.storedDef != null)
+            {
+                this.storedDef = null;
+                if (this.parent is IStoreSettingsParent storage)
+                {
+                    storage.GetStoreSettings().filter.SetDisallowAll();
+                }
+            }
         }
         else if (this.storedDef == null)
         {
@@ -726,6 +732,11 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             return 0;
         }
 
+        if (this.parent is IStoreSettingsParent storage && !storage.GetStoreSettings().AllowedToAccept(item))
+        {
+            return 0;
+        }
+
         this.ComputeProjectedState(
             out float projectedCharge,
             out float projectedPendingEjectKg,
@@ -831,17 +842,11 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             return;
         }
 
-        var storage = this.parent as IStoreSettingsParent;
         List<Thing> thingsAtCell = this.parent.Map.thingGrid.ThingsListAt(this.parent.Position).ToList();
         for (int i = 0; i < thingsAtCell.Count; i++)
         {
             Thing thing = thingsAtCell[i];
             if (thing == this.parent || thing.Destroyed || thing.def.category != ThingCategory.Item)
-            {
-                continue;
-            }
-
-            if (storage != null && !storage.GetStoreSettings().AllowedToAccept(thing))
             {
                 continue;
             }

@@ -36,14 +36,6 @@
                 <decayWattsPerHour>1</decayWattsPerHour>
                 <ejectKgPerWatt>1</ejectKgPerWatt>
                 <defaultStoragePriority>Preferred</defaultStoragePriority>
-                <defaultStorageCategories>
-                    <li>ResourcesRaw</li>
-                    <li>Manufactured</li>
-                    <li>Foods</li>
-                    <li>Items</li>
-                    <li>Weapons</li>
-                    <li>Apparel</li>
-                </defaultStorageCategories>
             </li>
         </comps>
         <inspectorTabs>

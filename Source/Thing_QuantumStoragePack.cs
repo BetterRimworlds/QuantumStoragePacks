@@ -55,7 +55,6 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
     public bool Accepts(Thing t)
     {
         return this.Spawned
-            && this.GetStoreSettings().AllowedToAccept(t)
             && this.PackComp != null
             && this.PackComp.CanAccept(t);
     }
@@ -68,31 +67,10 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
         }
 
         this.settings = new StorageSettings(this);
-        this.ApplyDefaultStorageSettings();
-    }
-
-    private void ApplyDefaultStorageSettings()
-    {
         CompProperties_QuantumStoragePack props = this.PackComp?.Props;
-        if (props == null)
+        if (props != null)
         {
-            return;
-        }
-
-        this.settings.Priority = props.defaultStoragePriority;
-
-        if (props.defaultStorageCategories == null)
-        {
-            return;
-        }
-
-        for (int i = 0; i < props.defaultStorageCategories.Count; i++)
-        {
-            ThingCategoryDef category = props.defaultStorageCategories[i];
-            if (category != null)
-            {
-                this.settings.filter.SetAllow(category, allow: true);
-            }
+            this.settings.Priority = props.defaultStoragePriority;
         }
     }
 

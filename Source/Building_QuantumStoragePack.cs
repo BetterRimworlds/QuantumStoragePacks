@@ -46,11 +46,6 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
 
     public bool Accepts(Thing t)
     {
-        if (!this.GetStoreSettings().AllowedToAccept(t))
-        {
-            return false;
-        }
-
         return this.PackComp != null && this.PackComp.CanAccept(t);
     }
 
