@@ -228,6 +228,9 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         }
 
         var upgraded = new QuantumPackThingOwner(this);
+#if RIMWORLD16 || RIMWORLD17
+        upgraded.dontTickContents = true;
+#endif
         if (this.innerContainer != null && this.innerContainer.Count > 0)
         {
             List<Thing> snapshot = this.innerContainer.InnerListForReading.ToList();
@@ -301,6 +304,9 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         if (Scribe.mode == LoadSaveMode.PostLoadInit)
         {
             this.EnsureQuantumContainer();
+#if RIMWORLD16 || RIMWORLD17
+            this.innerContainer.dontTickContents = true;
+#endif
             this.SyncStoredDef();
         }
     }
