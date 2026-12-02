@@ -29,7 +29,7 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
 
     public CompQuantumStoragePack PackComp => this.packComp ??= this.GetComp<CompQuantumStoragePack>();
 
-    public bool StorageTabVisible => true;
+    public bool StorageTabVisible => this.PackComp?.EffectiveStoredDef == null;
 
     public bool HaulDestinationEnabled => this.PackComp != null && this.PackComp.CanAcceptAnyNewItems;
 

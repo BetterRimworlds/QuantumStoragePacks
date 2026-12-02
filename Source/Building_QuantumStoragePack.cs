@@ -25,7 +25,7 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
 
     public CompQuantumStoragePack PackComp => this.packComp ??= this.GetComp<CompQuantumStoragePack>();
 
-    public bool StorageTabVisible => true;
+    public bool StorageTabVisible => this.PackComp?.EffectiveStoredDef == null;
 
     public bool HaulDestinationEnabled => this.PackComp != null && this.PackComp.CanAcceptAnyNewItems;
 
