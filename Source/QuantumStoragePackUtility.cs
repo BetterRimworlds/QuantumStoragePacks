@@ -10,6 +10,7 @@
  * Most rights are reserved.
  */
 
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using Verse;
@@ -19,6 +20,90 @@ namespace BetterRimworlds.QuantumStoragePacks;
 
 public static class QuantumStoragePackUtility
 {
+    public const int MaxConcurrentHaulers = 16;
+
+    public static bool IsQuantumStoragePackThing(Thing thing)
+    {
+        return thing is Thing_QuantumStoragePack || thing is Building_QuantumStoragePack;
+    }
+
+    public static void GetInFlightHaulCargo(
+        Thing packThing,
+        Pawn excludePawn,
+        out ThingDef pendingDef,
+        out int inFlightUnits,
+        out float inFlightMass)
+    {
+        pendingDef = null;
+        inFlightUnits = 0;
+        inFlightMass = 0f;
+
+        if (packThing == null || !packThing.Spawned || packThing.Map == null)
+        {
+            return;
+        }
+
+        var pawns = packThing.Map.mapPawns.AllPawnsSpawned;
+        for (int i = 0; i < pawns.Count; i++)
+        {
+            Pawn pawn = pawns[i];
+            if (pawn == null || pawn == excludePawn)
+            {
+                continue;
+            }
+
+            Job job = pawn.jobs?.curJob;
+            if (job == null || job.def != JobDefOf.HaulToContainer || job.targetB.Thing != packThing)
+            {
+                continue;
+            }
+
+            Thing carried = pawn.carryTracker?.CarriedThing;
+            if (carried != null && !carried.Destroyed && carried.stackCount > 0)
+            {
+                pendingDef ??= carried.def;
+                inFlightUnits += carried.stackCount;
+                inFlightMass += MassUtility.FindThingMass(carried);
+            }
+            else
+            {
+                Thing targetItem = job.targetA.Thing;
+                if (targetItem != null && !targetItem.Destroyed && targetItem.stackCount > 0)
+                {
+                    int planned = job.count > 0 ? Math.Min(job.count, targetItem.stackCount) : targetItem.stackCount;
+                    pendingDef ??= targetItem.def;
+                    inFlightUnits += planned;
+                    inFlightMass += planned * targetItem.GetStatValue(StatDefOf.Mass);
+                }
+            }
+
+            List<LocalTargetInfo> queueA = job.targetQueueA;
+            if (queueA != null && queueA.Count > 0)
+            {
+                List<int> countQueue = job.countQueue;
+                for (int q = 0; q < queueA.Count; q++)
+                {
+                    Thing queuedItem = queueA[q].Thing;
+                    if (queuedItem == null
+                        || queuedItem.Destroyed
+                        || queuedItem.stackCount <= 0
+                        || queuedItem == carried
+                        || queuedItem == job.targetA.Thing)
+                    {
+                        continue;
+                    }
+
+                    int planned = countQueue != null && q < countQueue.Count && countQueue[q] > 0
+                        ? Math.Min(countQueue[q], queuedItem.stackCount)
+                        : queuedItem.stackCount;
+                    pendingDef ??= queuedItem.def;
+                    inFlightUnits += planned;
+                    inFlightMass += planned * queuedItem.GetStatValue(StatDefOf.Mass);
+                }
+            }
+        }
+    }
+
     public static CompQuantumStoragePack GetPackComp(Thing thing)
     {
         if (thing is MinifiedThing minified)

@@ -68,8 +68,18 @@ internal static class Patch_StoreUtility_NonSlotFaction
             );
     }
 
-    public static void Prefix(Map map, Faction faction, ref List<Thing_QuantumStoragePack> __state)
+    internal struct SearchState
     {
+        public List<Thing_QuantumStoragePack> FactionPatchedPacks;
+        public Thing PreviousSearchItem;
+    }
+
+    public static void Prefix(Thing __0, Map map, Faction faction, ref SearchState __state)
+    {
+        __state.PreviousSearchItem = QuantumPackHaulSearchContext.SearchItem;
+        QuantumPackHaulSearchContext.SearchItem = __0;
+        QuantumPackHaulSearchContext.Depth++;
+
         if (FactionField == null || map?.haulDestinationManager == null || faction != Faction.OfPlayer)
         {
             return;
@@ -81,28 +91,32 @@ internal static class Patch_StoreUtility_NonSlotFaction
             if (destinations[i] is Thing_QuantumStoragePack pack && pack.Faction == null)
             {
                 FactionField.SetValue(pack, faction);
-                __state ??= new List<Thing_QuantumStoragePack>();
-                __state.Add(pack);
+                __state.FactionPatchedPacks ??= new List<Thing_QuantumStoragePack>();
+                __state.FactionPatchedPacks.Add(pack);
             }
         }
     }
 
-    public static void Finalizer(ref List<Thing_QuantumStoragePack> __state)
+    public static void Finalizer(ref SearchState __state)
     {
-        if (__state == null || FactionField == null)
+        QuantumPackHaulSearchContext.Depth = Math.Max(0, QuantumPackHaulSearchContext.Depth - 1);
+        QuantumPackHaulSearchContext.SearchItem = __state.PreviousSearchItem;
+
+        List<Thing_QuantumStoragePack> patched = __state.FactionPatchedPacks;
+        if (patched == null || FactionField == null)
         {
             return;
         }
 
-        for (int i = 0; i < __state.Count; i++)
+        for (int i = 0; i < patched.Count; i++)
         {
-            Thing_QuantumStoragePack pack = __state[i];
+            Thing_QuantumStoragePack pack = patched[i];
             if (pack != null)
             {
                 FactionField.SetValue(pack, null);
             }
         }
 
-        __state = null;
+        __state.FactionPatchedPacks = null;
     }
 }

@@ -842,6 +842,60 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         return Math.Max(0, allowed);
     }
 
+    public int GetMaxAcceptableCountForHaulJob(Thing item, Pawn excludePawn = null)
+    {
+        int physicalMax = this.GetMaxAcceptableCount(item);
+        if (physicalMax <= 0)
+        {
+            return 0;
+        }
+
+        QuantumStoragePackUtility.GetInFlightHaulCargo(
+            this.parent,
+            excludePawn,
+            out ThingDef pendingDef,
+            out int inFlightUnits,
+            out float inFlightMass
+        );
+
+        if (pendingDef != null && pendingDef != item.def)
+        {
+            return 0;
+        }
+
+        if (inFlightUnits <= 0 && inFlightMass <= 0f)
+        {
+            return physicalMax;
+        }
+
+        int remainingUnits = this.Props.maxUnits - this.StoredUnitCount - inFlightUnits;
+        if (remainingUnits <= 0)
+        {
+            return 0;
+        }
+
+        float remainingMass = this.Props.maxMassKg - this.StoredMass - inFlightMass;
+        float unitMass = item.GetStatValue(StatDefOf.Mass);
+
+        int maxByMass;
+        if (unitMass <= 0f)
+        {
+            maxByMass = remainingUnits;
+        }
+        else
+        {
+            if (!FitsOneUnit(remainingMass, unitMass))
+            {
+                return 0;
+            }
+
+            maxByMass = Mathf.FloorToInt((remainingMass + 0.0001f) / unitMass);
+        }
+
+        int allowed = Math.Min(physicalMax, Math.Min(remainingUnits, maxByMass));
+        return Math.Max(0, allowed);
+    }
+
     private static bool FitsOneUnit(float remainingMass, float unitMass)
     {
         return unitMass <= 0f || remainingMass >= unitMass - 0.0001f;
