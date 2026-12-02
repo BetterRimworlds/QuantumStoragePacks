@@ -358,6 +358,7 @@ Use a disposable colony in the isolated profile.
 | Pad | Build and power a 1×1 charging pad. Confirm it has no Storage tab and a hauler delivers an undercharged pack ahead of ordinary storage hauling. Offer two undercharged packs and confirm only one is delivered at a time. |
 | Charging | Confirm ordinary hauling leaves the pack on the pad while it charges. Verify power loss pauses charging, reconnection resumes it, and full charge drops the pack onto nearby floor for pickup and frees the pad for the next pack. |
 | Cargo | Set filters and priority, haul cargo into a charged pack, verify partial stacks and the 500 kg / 5,000 unit limits. |
+| Cargo stockpiles | Create both pack stockpiles under Architect → Zone. Start with an empty 0% pack in **Quantum Packs With Room** and verify it gets charged and returned. Fill it until another unit of cargo cannot fit, verify it moves to **Full Quantum Packs**, then empty it and verify it moves back. |
 | Mobility | Pick up and drop a loaded pack; use **Move Pack**; haul it to and from a pad. |
 | UI | Storage tab, contents tab, copy/paste settings, Empty Pack, cargo-aware label, charge inspect text. |
 | Saving | Save and load with a pack on the ground, on a pad, in a pawn inventory, and in a caravan. |

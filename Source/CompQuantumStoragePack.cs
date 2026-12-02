@@ -181,12 +181,40 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     private bool pendingFullEject = false;
 
     private CompPowerTrader powerComp;
+    private bool wasCargoFull;
 
     public CompProperties_QuantumStoragePack Props => (CompProperties_QuantumStoragePack)this.props;
 
     public bool IsCharged => this.storedCharge >= this.Props.chargeWatts - 0.001f;
 
     public bool NeedsCharge => !this.IsCharged;
+
+    public bool IsCargoFull
+    {
+        get
+        {
+            if (this.innerContainer == null || this.innerContainer.Count == 0)
+            {
+                return false;
+            }
+
+            if (this.StoredUnitCount >= this.Props.maxUnits)
+            {
+                return true;
+            }
+
+            float remainingMass = this.Props.maxMassKg - this.StoredMass;
+            foreach (Thing item in this.innerContainer.InnerListForReading)
+            {
+                if (FitsOneUnit(remainingMass, item.GetStatValue(StatDefOf.Mass)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
 
     public bool CanAcceptAnyNewItems =>
         this.IsCharged
@@ -286,6 +314,23 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         if (itemDef != null)
         {
             this.storedDef ??= itemDef;
+        }
+
+        this.RefreshCargoHauling();
+    }
+
+    private void RefreshCargoHauling()
+    {
+        if (this.parent is not Thing_QuantumStoragePack || !this.parent.Spawned)
+        {
+            return;
+        }
+
+        bool isFull = this.IsCargoFull;
+        if (isFull != this.wasCargoFull)
+        {
+            this.wasCargoFull = isFull;
+            this.parent.Map.listerHaulables.RecalcAllInCell(this.parent.Position);
         }
     }
 
@@ -413,6 +458,8 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         {
             this.storedDef = this.InnerContainer[0].def;
         }
+
+        this.RefreshCargoHauling();
     }
 
     internal CompQuantumChargingPad ChargingPad
@@ -783,7 +830,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         }
         else
         {
-            if (remainingMass < unitMass - 0.0001f)
+            if (!FitsOneUnit(remainingMass, unitMass))
             {
                 return 0;
             }
@@ -793,6 +840,11 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
         int allowed = Math.Min(item.stackCount, Math.Min(remainingUnits, maxByMass));
         return Math.Max(0, allowed);
+    }
+
+    private static bool FitsOneUnit(float remainingMass, float unitMass)
+    {
+        return unitMass <= 0f || remainingMass >= unitMass - 0.0001f;
     }
 
     public bool CanAccept(Thing item)

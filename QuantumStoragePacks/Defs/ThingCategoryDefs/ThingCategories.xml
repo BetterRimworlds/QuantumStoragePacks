@@ -2,10 +2,8 @@
 <Defs>
     <!--
         A category intentionally outside the default stockpile preset's
-        categories. This keeps packs from being automatically hauled back out
-        of charging pads and into ordinary stockpiles, which would create a
-        hauling loop. Players can still allow the category manually if they
-        want a pack stockpile.
+        categories. Players can use a dedicated pack stockpile preset or
+        allow the category manually in another stockpile.
     -->
     <ThingCategoryDef>
         <defName>QuantumStoragePacks</defName>

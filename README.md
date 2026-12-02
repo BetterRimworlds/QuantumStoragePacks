@@ -10,6 +10,10 @@ Configure storage filters and priority on the pack itself to have haulers load i
 The loaded pack can be picked up, dropped, and carried on caravans without losing
 its contents.
 
+Under **Architect → Zone**, place **Full Quantum Packs** for packs that cannot
+fit another unit of cargo, and **Quantum Packs With Room** for empty or partially
+loaded packs. Haulers sort them by cargo capacity regardless of charge.
+
 ## Supported RimWorld Versions
 
 - RimWorld 1.2

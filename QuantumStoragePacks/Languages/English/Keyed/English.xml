@@ -30,5 +30,10 @@
     <BRW_QSP_PadCharging>charging</BRW_QSP_PadCharging>
     <BRW_QSP_PadUnpowered>unpowered</BRW_QSP_PadUnpowered>
 
+    <BRW_QSP_FullPackStockpile>Full Quantum Packs</BRW_QSP_FullPackStockpile>
+    <BRW_QSP_FullPackStockpileDesc>Create a stockpile for quantum packs that cannot fit another unit of their current cargo. Charge does not affect sorting.</BRW_QSP_FullPackStockpileDesc>
+    <BRW_QSP_PacksWithRoomStockpile>Quantum Packs With Room</BRW_QSP_PacksWithRoomStockpile>
+    <BRW_QSP_PacksWithRoomStockpileDesc>Create a stockpile for empty or partially loaded quantum packs. Charge does not affect sorting.</BRW_QSP_PacksWithRoomStockpileDesc>
+
     <BRW_QSP_PrintDebugMessages>Print debug messages?</BRW_QSP_PrintDebugMessages>
 </LanguageData>

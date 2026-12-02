@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <SpecialThingFilterDef>
+        <defName>BRW_AllowFullQuantumPacks</defName>
+        <label>allow full quantum packs</label>
+        <description>Allow quantum packs that cannot fit another unit of their current cargo.</description>
+        <parentCategory>QuantumStoragePacks</parentCategory>
+        <allowedByDefault>true</allowedByDefault>
+        <saveKey>brwAllowFullQuantumPacks</saveKey>
+        <workerClass>BetterRimworlds.QuantumStoragePacks.QuantumPackFullCargoFilter</workerClass>
+    </SpecialThingFilterDef>
+    <SpecialThingFilterDef>
+        <defName>BRW_AllowQuantumPacksWithRoom</defName>
+        <label>allow quantum packs with room</label>
+        <description>Allow empty or partially loaded quantum packs.</description>
+        <parentCategory>QuantumStoragePacks</parentCategory>
+        <allowedByDefault>true</allowedByDefault>
+        <saveKey>brwAllowQuantumPacksWithRoom</saveKey>
+        <workerClass>BetterRimworlds.QuantumStoragePacks.QuantumPackCargoWithRoomFilter</workerClass>
+    </SpecialThingFilterDef>
+</Defs>
