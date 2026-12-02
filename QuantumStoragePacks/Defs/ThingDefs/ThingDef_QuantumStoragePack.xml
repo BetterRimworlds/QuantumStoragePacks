@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <ThingDef ParentName="BuildingBase">
+        <defName>QuantumStoragePack</defName>
+        <label>quantum storage pack</label>
+        <description>A compact quantum containment pack crafted at a fabrication bench. Once charged with 500 W from a power grid, it stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. It holds stored mass for 5 days with zero power loss, then loses 1 W per hour while ejecting the smallest 1 kg of stored items first. Minifiable and caravan-ready.</description>
+        <thingClass>BetterRimworlds.QuantumStoragePacks.Building_QuantumStoragePack</thingClass>
+        <graphicData>
+            <texPath>Things/Buildings/QuantumStoragePack</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(1,1)</drawSize>
+        </graphicData>
+        <altitudeLayer>Building</altitudeLayer>
+        <passability>PassThroughOnly</passability>
+        <pathCost>30</pathCost>
+        <fillPercent>0.4</fillPercent>
+        <castEdgeShadows>true</castEdgeShadows>
+        <rotatable>false</rotatable>
+        <size>(1,1)</size>
+        <tickerType>Rare</tickerType>
+        <surfaceType>Item</surfaceType>
+        <canOverlapZones>false</canOverlapZones>
+        <minifiedDef>MinifiedThing</minifiedDef>
+        <thingCategories>
+            <li>BuildingsMisc</li>
+        </thingCategories>
+        <statBases>
+            <WorkToMake>25000</WorkToMake>
+            <MaxHitPoints>150</MaxHitPoints>
+            <Mass>5</Mass>
+            <Flammability>0.0</Flammability>
+        </statBases>
+        <costList>
+            <ComponentSpacer>1</ComponentSpacer>
+            <Steel>100</Steel>
+            <Plasteel>100</Plasteel>
+        </costList>
+        <recipeMaker>
+            <researchPrerequisite>BRW_QuantumStoragePacks</researchPrerequisite>
+            <workSpeedStat>GeneralLaborSpeed</workSpeedStat>
+            <workSkill>Crafting</workSkill>
+            <effectWorking>Smith</effectWorking>
+            <soundWorking>Recipe_Machining</soundWorking>
+            <skillRequirements>
+                <Crafting>8</Crafting>
+            </skillRequirements>
+            <recipeUsers>
+                <li>FabricationBench</li>
+            </recipeUsers>
+        </recipeMaker>
+        <building>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+            <ignoreStoredThingsBeauty>true</ignoreStoredThingsBeauty>
+            <defaultStorageSettings>
+                <priority>Preferred</priority>
+                <filter>
+                    <categories>
+                        <li>ResourcesRaw</li>
+                        <li>Manufactured</li>
+                        <li>Foods</li>
+                        <li>Items</li>
+                        <li>Weapons</li>
+                        <li>Apparel</li>
+                    </categories>
+                </filter>
+            </defaultStorageSettings>
+        </building>
+        <comps>
+            <li Class="CompProperties_Power">
+                <compClass>CompPowerTrader</compClass>
+                <shortCircuitInRain>false</shortCircuitInRain>
+            </li>
+            <li Class="BetterRimworlds.QuantumStoragePacks.CompProperties_QuantumStoragePack">
+                <maxMassKg>500</maxMassKg>
+                <maxUnits>5000</maxUnits>
+                <chargeWatts>500</chargeWatts>
+                <holdDays>5</holdDays>
+                <decayWattsPerHour>1</decayWattsPerHour>
+                <ejectKgPerWatt>1</ejectKgPerWatt>
+            </li>
+        </comps>
+        <inspectorTabs>
+            <li>ITab_Storage</li>
+            <li>BetterRimworlds.QuantumStoragePacks.ITab_QuantumStoragePack</li>
+        </inspectorTabs>
+    </ThingDef>
+</Defs>

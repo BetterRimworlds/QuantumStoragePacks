@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <ResearchProjectDef>
+        <defName>BRW_QuantumStoragePacks</defName>
+        <label>Quantum Storage Packs</label>
+        <description>Miniaturize quantum subspace containment into portable, caravan-ready storage packs capable of holding up to 500 kg (or 5,000 units) of a single item type and rematerializing it anywhere on demand.</description>
+        <baseCost>3000</baseCost>
+        <techLevel>Spacer</techLevel>
+        <researchViewX>1</researchViewX>
+        <researchViewY>1</researchViewY>
+        <requiredResearchFacilities>
+            <li>MultiAnalyzer</li>
+        </requiredResearchFacilities>
+        <prerequisites>
+            <li>AdvancedFabrication</li>
+            <li>ShipBasics</li>
+        </prerequisites>
+        <tab>GlitterTech</tab>
+    </ResearchProjectDef>
+</Defs>

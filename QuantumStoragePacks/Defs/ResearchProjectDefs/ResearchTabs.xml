@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+	<!-- Shared with the other BetterRimworlds mods. The defName must stay
+	     GlitterTech so every project lands on the one Glitter Tech tab. -->
+	<ResearchTabDef>
+		<defName>GlitterTech</defName>
+		<label>Glitter Tech</label>
+	</ResearchTabDef>
+</Defs>
