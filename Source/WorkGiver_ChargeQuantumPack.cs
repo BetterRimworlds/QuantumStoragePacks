@@ -46,7 +46,7 @@ public class WorkGiver_ChargeQuantumPack : WorkGiver_Scanner
     {
         if (thing is not Thing_QuantumStoragePack pack
             || !pack.Spawned
-            || pack.PackComp is not { NeedsCharge: true, ChargingPad: null }
+            || pack.PackComp is not { ShouldAutoCharge: true, ChargingPad: null }
             || pack.IsForbidden(pawn)
             || pawn.carryTracker.MaxStackSpaceEver(pack.def) < 1
             || !HaulAIUtility.PawnCanAutomaticallyHaulFast(pawn, pack, forced))

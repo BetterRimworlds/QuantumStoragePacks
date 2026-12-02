@@ -356,13 +356,14 @@ Use a disposable colony in the isolated profile.
 | --- | --- |
 | Crafting | The Fabrication Bench recipe produces `QuantumStoragePackItem`; existing queued `Make_QuantumStoragePack` bills still resolve. |
 | Pad | Build and power a 1×1 charging pad. Confirm it has no Storage tab and a hauler delivers an undercharged pack ahead of ordinary storage hauling. Offer two undercharged packs and confirm only one is delivered at a time. |
+| Auto-charge threshold | Give a loaded pack more than three days of charge relative to its stored mass (e.g. above 300 W at 500 kg, or above 150 W at 250 kg) and confirm haulers leave it alone; lower it to three days or less and confirm it is hauled to the pad. Confirm an empty pack below full charge is still hauled. |
 | Charging | Confirm ordinary hauling leaves the pack on the pad while it charges. Verify power loss pauses charging, reconnection resumes it, and full charge drops the pack onto nearby floor for pickup and frees the pad for the next pack. |
 | Cargo | Set filters and priority, haul cargo into a charged pack, verify partial stacks and the 500 kg / 5,000 unit limits. |
 | Cargo stockpiles | Create both pack stockpiles under Architect → Zone. Start with an empty 0% pack in **Quantum Packs With Room** and verify it gets charged and returned. Fill it until another unit of cargo cannot fit, verify it moves to **Full Quantum Packs**, then empty it and verify it moves back. |
 | Mobility | Pick up and drop a loaded pack; use **Move Pack**; haul it to and from a pad. |
 | UI | Storage tab, contents tab, copy/paste settings, Empty Pack, cargo-aware label, charge inspect text. |
 | Saving | Save and load with a pack on the ground, on a pad, in a pawn inventory, and in a caravan. |
-| Decay | Confirm the 5-day hold, decay after that, and elapsed-time catch-up after being held off-map. |
+| Decay | Confirm off-grid charge drains proportionally to stored mass (5 days at 500 kg, 10 days at 250 kg), catches up after being held off-map, and immediately dumps all contents when charge hits 0.0. |
 | Ejection | Destroy a pack, empty a pack with no floor space, and test ejection in a caravan. |
 | Migration | Load a save containing an installed legacy pack, a minified legacy pack, and a held legacy pack. Confirm cargo, charge, filters, HP, and pad placement. |
 | Versions | Repeat startup and the basic haul/charge/load flow on each supported RimWorld version. |

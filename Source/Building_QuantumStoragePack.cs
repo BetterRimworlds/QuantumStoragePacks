@@ -75,7 +75,6 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
 
     public override void DeSpawn(DestroyMode mode = DestroyMode.Vanish)
     {
-        this.PackComp?.Notify_DeSpawning();
         base.DeSpawn(mode);
     }
 

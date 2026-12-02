@@ -114,7 +114,6 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
         Map map = this.Map;
         IntVec3 pos = this.Position;
         QuantumStoragePackUtility.CancelDestinationJobsTargeting(map, this);
-        this.PackComp?.Notify_DeSpawning();
         base.DeSpawn(mode);
 
         if (map != null && pos.IsValid)

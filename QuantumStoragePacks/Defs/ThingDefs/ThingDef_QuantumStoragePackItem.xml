@@ -3,7 +3,7 @@
     <ThingDef ParentName="ResourceBase">
         <defName>QuantumStoragePackItem</defName>
         <label>quantum storage pack</label>
-        <description>A compact quantum containment pack. Haul it to a charging pad, charge it from the power grid, then configure its storage filters and priority. A charged pack stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. It holds stored mass for 5 days with zero power loss, then loses 1 W per hour while ejecting the smallest 1 kg of stored items first. Pick it up and haul it like any other item; no installation is required.</description>
+        <description>A compact quantum containment pack. Haul it to a charging pad, charge it from the power grid, then configure its storage filters and priority. A charged pack stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. Off-grid charge lasts 5 days at full 500 kg mass and scales proportionally longer for lighter loads; if charge hits 0, the containment field fails completely and all stored contents are immediately ejected. Pick it up and haul it like any other item; no installation is required.</description>
         <thingClass>BetterRimworlds.QuantumStoragePacks.Thing_QuantumStoragePack</thingClass>
         <graphicData>
             <texPath>Things/Buildings/QuantumStoragePack</texPath>
@@ -33,8 +33,6 @@
                 <maxUnits>5000</maxUnits>
                 <chargeWatts>500</chargeWatts>
                 <holdDays>5</holdDays>
-                <decayWattsPerHour>1</decayWattsPerHour>
-                <ejectKgPerWatt>1</ejectKgPerWatt>
                 <defaultStoragePriority>Preferred</defaultStoragePriority>
             </li>
         </comps>

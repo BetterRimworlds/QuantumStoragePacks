@@ -12,7 +12,7 @@
 		<li>1.6</li>
 		<li>1.7</li>
 	</supportedVersions>
-	<description>Quantum Storage Packs adds portable, caravan-ready containers that miniaturize quantum subspace containment. A quantum storage pack is a real haulable item: carry it, drop it, load it, and take it on caravans without installing or uninstalling anything. Charge it on a 1×1 quantum charging pad connected to your power grid. Once charged with 500 W, a pack stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. It holds stored mass for 5 days with zero power loss, then loses 1 W per hour while ejecting the smallest 1 kg of stored items first.
+	<description>Quantum Storage Packs adds portable, caravan-ready containers that miniaturize quantum subspace containment. A quantum storage pack is a real haulable item: carry it, drop it, load it, and take it on caravans without installing or uninstalling anything. Charge it on a 1×1 quantum charging pad connected to your power grid. Once charged with 500 W, a pack stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. Off-grid charge lasts 5 days at full 500 kg mass and scales proportionally longer for lighter loads; if charge hits 0, the containment field fails completely and all stored contents are immediately ejected.
 
 Craft Quantum Storage Packs at the Fabrication Bench after researching Quantum Storage Packs, then build a charging pad from the same research.</description>
 	<modDependencies>

@@ -15,13 +15,12 @@
     <BRW_QSP_StatusUncharged>Uncharged</BRW_QSP_StatusUncharged>
 
     <BRW_QSP_HoldRemaining>Hold remaining: {0} days</BRW_QSP_HoldRemaining>
-    <BRW_QSP_PowerDecaying>Power decaying: -1 W/hr (ejecting 1 kg/hr)</BRW_QSP_PowerDecaying>
+    <BRW_QSP_ContainmentFailed>Quantum containment failed on {0}; all stored contents were ejected.</BRW_QSP_ContainmentFailed>
     <BRW_QSP_MinifiedStored>Stored: {0} ({1} / {2} units, {3} / {4} kg)</BRW_QSP_MinifiedStored>
     <BRW_QSP_StoredEmpty>Stored: Empty (0 / {0} kg)</BRW_QSP_StoredEmpty>
     <BRW_QSP_ChargeLine>Charge: {0} / {1} W ({2})</BRW_QSP_ChargeLine>
     <BRW_QSP_InspectStored>Stored: {0} ({1} / {2} units)</BRW_QSP_InspectStored>
     <BRW_QSP_InspectMass>Mass: {0} / {1} kg</BRW_QSP_InspectMass>
-    <BRW_QSP_PendingEjection>Pending ejection: {0} kg (no valid destination yet)</BRW_QSP_PendingEjection>
     <BRW_QSP_PendingFullEjection>Pending full ejection (no valid destination yet)</BRW_QSP_PendingFullEjection>
 
     <BRW_QSP_PadEmpty>Pad empty: waiting for a quantum storage pack that needs charging.</BRW_QSP_PadEmpty>
