@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <ThingDef ParentName="BuildingBase">
+        <defName>QuantumStorageChargingPad</defName>
+        <label>quantum charging pad</label>
+        <description>A 1×1 powered pad that charges one quantum storage pack at a time. Haulers deliver packs that need charging to an empty, powered pad before doing ordinary storage hauling. The pad drops each fully charged pack onto nearby floor for pickup. It draws power only while charging.</description>
+        <thingClass>BetterRimworlds.QuantumStoragePacks.Building_QuantumChargingPad</thingClass>
+        <graphicData>
+            <texPath>Things/Buildings/QuantumChargingPad</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(1,1)</drawSize>
+        </graphicData>
+        <altitudeLayer>Building</altitudeLayer>
+        <passability>PassThroughOnly</passability>
+        <pathCost>30</pathCost>
+        <fillPercent>0.4</fillPercent>
+        <castEdgeShadows>true</castEdgeShadows>
+        <rotatable>false</rotatable>
+        <size>(1,1)</size>
+        <tickerType>Rare</tickerType>
+        <surfaceType>Item</surfaceType>
+        <canOverlapZones>false</canOverlapZones>
+        <designationCategory>Power</designationCategory>
+        <statBases>
+            <WorkToBuild>4000</WorkToBuild>
+            <MaxHitPoints>150</MaxHitPoints>
+            <Mass>10</Mass>
+            <Flammability>0.0</Flammability>
+        </statBases>
+        <costList>
+            <ComponentIndustrial>2</ComponentIndustrial>
+            <Steel>50</Steel>
+            <Plasteel>25</Plasteel>
+        </costList>
+        <constructionSkillPrerequisite>8</constructionSkillPrerequisite>
+        <researchPrerequisites>
+            <li>BRW_QuantumStoragePacks</li>
+        </researchPrerequisites>
+        <building>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+        </building>
+        <comps>
+            <li Class="CompProperties_Power">
+                <compClass>CompPowerTrader</compClass>
+                <basePowerConsumption>500</basePowerConsumption>
+                <shortCircuitInRain>false</shortCircuitInRain>
+            </li>
+            <li Class="BetterRimworlds.QuantumStoragePacks.CompProperties_QuantumChargingPad"/>
+        </comps>
+    </ThingDef>
+</Defs>

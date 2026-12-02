@@ -17,7 +17,7 @@ using Verse;
 
 namespace BetterRimworlds.QuantumStoragePacks;
 
-public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSettingsParent, IThingHolder
+public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSettingsParent
 {
     public StorageSettings settings;
 
@@ -84,6 +84,15 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
         base.DeSpawn(mode);
     }
 
+    public override void Destroy(DestroyMode mode = DestroyMode.Vanish)
+    {
+        Map prevMap = this.Spawned ? this.Map : null;
+        IntVec3 prevPos = this.Spawned ? this.Position : IntVec3.Invalid;
+        IThingHolder prevHolder = this.ParentHolder;
+        this.PackComp?.RecoverContentsBeforeDestroy(mode, prevMap, prevPos, prevHolder);
+        base.Destroy(mode);
+    }
+
     public override string GetInspectString()
     {
         if (this.ParentHolder is not MinifiedThing)
@@ -140,15 +149,5 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
         {
             yield return gizmo;
         }
-    }
-
-    public ThingOwner GetDirectlyHeldThings()
-    {
-        return this.PackComp?.GetDirectlyHeldThings();
-    }
-
-    public void GetChildHolders(List<IThingHolder> outChildren)
-    {
-        ThingOwnerUtility.AppendThingHoldersFromThings(outChildren, this.GetDirectlyHeldThings());
     }
 }

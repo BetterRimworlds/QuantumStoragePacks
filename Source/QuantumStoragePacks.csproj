@@ -4,6 +4,7 @@
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework>
     <LangVersion>10</LangVersion>
+    <Configurations>Release v1.2;Release v1.3;Release v1.4;Release v1.5;Release v1.6;Release v1.7</Configurations>
 
     <ProjectGuid>{2C43E6AA-2272-4E94-A3A8-E3EFD64E3074}</ProjectGuid>
     <RootNamespace>BetterRimworlds.QuantumStoragePacks</RootNamespace>

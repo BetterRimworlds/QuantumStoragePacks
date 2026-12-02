@@ -1,3 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LanguageData>
+    <BRW_QSP_MovePackLabel>Move Pack</BRW_QSP_MovePackLabel>
+    <BRW_QSP_MovePackDesc>Order a colonist to pick up this pack and drop it at a selected cell. Stored contents travel with the pack.</BRW_QSP_MovePackDesc>
+    <BRW_QSP_MovePackNotOnMap>Pack is not on a map.</BRW_QSP_MovePackNotOnMap>
+    <BRW_QSP_NoReachableHauler>No reachable colonist can move this pack right now.</BRW_QSP_NoReachableHauler>
+
+    <BRW_QSP_EmptyPackLabel>Empty Pack</BRW_QSP_EmptyPackLabel>
+    <BRW_QSP_EmptyPackDesc>Empty all stored contents directly onto the floor around this pack. Items that cannot fit will remain in the pack.</BRW_QSP_EmptyPackDesc>
+    <BRW_QSP_PackEmptyDisabled>Pack is empty.</BRW_QSP_PackEmptyDisabled>
+    <BRW_QSP_NotEnoughSpace>Not enough space around Quantum Storage Pack; remaining items stayed in the pack.</BRW_QSP_NotEnoughSpace>
+
+    <BRW_QSP_StatusCharged>Charged</BRW_QSP_StatusCharged>
+    <BRW_QSP_StatusCharging>Charging</BRW_QSP_StatusCharging>
+    <BRW_QSP_StatusUncharged>Uncharged</BRW_QSP_StatusUncharged>
+
+    <BRW_QSP_HoldRemaining>Hold remaining: {0} days</BRW_QSP_HoldRemaining>
+    <BRW_QSP_PowerDecaying>Power decaying: -1 W/hr (ejecting 1 kg/hr)</BRW_QSP_PowerDecaying>
+    <BRW_QSP_MinifiedStored>Stored: {0} ({1} / {2} units, {3} / {4} kg)</BRW_QSP_MinifiedStored>
+    <BRW_QSP_StoredEmpty>Stored: Empty (0 / {0} kg)</BRW_QSP_StoredEmpty>
+    <BRW_QSP_ChargeLine>Charge: {0} / {1} W ({2})</BRW_QSP_ChargeLine>
+    <BRW_QSP_InspectStored>Stored: {0} ({1} / {2} units)</BRW_QSP_InspectStored>
+    <BRW_QSP_InspectMass>Mass: {0} / {1} kg</BRW_QSP_InspectMass>
+    <BRW_QSP_PendingEjection>Pending ejection: {0} kg (no valid destination yet)</BRW_QSP_PendingEjection>
+    <BRW_QSP_PendingFullEjection>Pending full ejection (no valid destination yet)</BRW_QSP_PendingFullEjection>
+
+    <BRW_QSP_PadEmpty>Pad empty: waiting for a quantum storage pack that needs charging.</BRW_QSP_PadEmpty>
+    <BRW_QSP_PadPackCharge>Pack charge: {0} / {1} W ({2})</BRW_QSP_PadPackCharge>
+    <BRW_QSP_PadFull>full</BRW_QSP_PadFull>
+    <BRW_QSP_PadCharging>charging</BRW_QSP_PadCharging>
+    <BRW_QSP_PadUnpowered>unpowered</BRW_QSP_PadUnpowered>
+
+    <BRW_QSP_PrintDebugMessages>Print debug messages?</BRW_QSP_PrintDebugMessages>
 </LanguageData>

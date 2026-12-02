@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <!--
+        A category intentionally outside the default stockpile preset's
+        categories. This keeps packs from being automatically hauled back out
+        of charging pads and into ordinary stockpiles, which would create a
+        hauling loop. Players can still allow the category manually if they
+        want a pack stockpile.
+    -->
+    <ThingCategoryDef>
+        <defName>QuantumStoragePacks</defName>
+        <label>quantum storage packs</label>
+        <parent>Root</parent>
+    </ThingCategoryDef>
+    <!--
+        Parentless category for the retained legacy building definition so it
+        satisfies Minifiable validation without appearing in storage/bill filter
+        trees or BuildingsMisc.
+    -->
+    <ThingCategoryDef>
+        <defName>QuantumStoragePacksLegacy</defName>
+        <label>quantum storage packs (legacy)</label>
+    </ThingCategoryDef>
+</Defs>

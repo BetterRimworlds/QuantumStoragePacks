@@ -36,28 +36,20 @@ internal static class Patch_TransferableUtility_TransferAsOne
             return;
         }
 
-        Thing innerA = a.GetInnerIfMinified();
-        Thing innerB = b.GetInnerIfMinified();
-
-        Building_QuantumStoragePack packA = innerA as Building_QuantumStoragePack;
-        Building_QuantumStoragePack packB = innerB as Building_QuantumStoragePack;
-        if (packA == null && packB == null)
+        CompQuantumStoragePack compA = QuantumStoragePackUtility.GetPackComp(a.GetInnerIfMinified());
+        CompQuantumStoragePack compB = QuantumStoragePackUtility.GetPackComp(b.GetInnerIfMinified());
+        if (compA == null && compB == null)
         {
             return;
         }
 
-        if (packA == null || packB == null)
+        if (compA == null || compB == null)
         {
             __result = false;
             return;
         }
 
-        CompQuantumStoragePack compA = packA.PackComp;
-        CompQuantumStoragePack compB = packB.PackComp;
-        if (compA != null
-            && compB != null
-            && (compA.EffectiveStoredDef != compB.EffectiveStoredDef
-                || compA.StoredUnitCount != compB.StoredUnitCount))
+        if (!compA.ContentsGroupCompatibleWith(compB))
         {
             __result = false;
         }

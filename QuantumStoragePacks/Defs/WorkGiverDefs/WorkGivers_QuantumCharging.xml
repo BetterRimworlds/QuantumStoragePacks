@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <WorkGiverDef>
+        <defName>BRW_DeliverQuantumPackForCharging</defName>
+        <label>deliver quantum storage packs for charging</label>
+        <giverClass>BetterRimworlds.QuantumStoragePacks.WorkGiver_ChargeQuantumPack</giverClass>
+        <workType>Hauling</workType>
+        <priorityInType>50</priorityInType>
+        <verb>deliver for charging</verb>
+        <gerund>delivering for charging</gerund>
+        <requiredCapacities>
+            <li>Manipulation</li>
+        </requiredCapacities>
+        <directOrderable>false</directOrderable>
+    </WorkGiverDef>
+</Defs>

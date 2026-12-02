@@ -18,18 +18,34 @@ namespace BetterRimworlds.QuantumStoragePacks;
 
 public class ITab_QuantumStoragePack : ITab_ContentsBase
 {
+    public override bool IsVisible
+    {
+        get
+        {
+            Thing thing = base.SelThing;
+            if (thing is MinifiedThing minified)
+            {
+                thing = minified.InnerThing;
+            }
+
+            return QuantumStoragePackUtility.GetPackComp(thing) != null;
+        }
+    }
+
     public override IList<Thing> container
     {
         get
         {
-            if (base.SelThing is Building_QuantumStoragePack pack)
+            Thing thing = base.SelThing;
+            if (thing is MinifiedThing minified)
             {
-                return pack.GetDirectlyHeldThings();
+                thing = minified.InnerThing;
             }
 
-            if (base.SelThing is MinifiedThing minified && minified.InnerThing is Building_QuantumStoragePack innerPack)
+            CompQuantumStoragePack packComp = QuantumStoragePackUtility.GetPackComp(thing);
+            if (packComp?.GetDirectlyHeldThings() != null)
             {
-                return innerPack.GetDirectlyHeldThings();
+                return packComp.GetDirectlyHeldThings();
             }
 
             return new List<Thing>();

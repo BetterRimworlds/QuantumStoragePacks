@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Patch>
+    <!-- Add the shared GlitterTech ResearchTabDef only if no other BetterRimworlds mod defined it. -->
+    <Operation Class="PatchOperationConditional">
+        <xpath>Defs/ResearchTabDef[defName="GlitterTech"]</xpath>
+        <nomatch Class="PatchOperationAdd">
+            <xpath>Defs</xpath>
+            <value>
+                <ResearchTabDef>
+                    <defName>GlitterTech</defName>
+                    <label>Glitter Tech</label>
+                </ResearchTabDef>
+            </value>
+        </nomatch>
+    </Operation>
+</Patch>

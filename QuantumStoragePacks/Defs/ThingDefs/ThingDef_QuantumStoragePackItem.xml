@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <ThingDef ParentName="ResourceBase">
+        <defName>QuantumStoragePackItem</defName>
+        <label>quantum storage pack</label>
+        <description>A compact quantum containment pack. Haul it to a charging pad, charge it from the power grid, then configure its storage filters and priority. A charged pack stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. It holds stored mass for 5 days with zero power loss, then loses 1 W per hour while ejecting the smallest 1 kg of stored items first. Pick it up and haul it like any other item; no installation is required.</description>
+        <thingClass>BetterRimworlds.QuantumStoragePacks.Thing_QuantumStoragePack</thingClass>
+        <graphicData>
+            <texPath>Things/Buildings/QuantumStoragePack</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(0.85,0.85)</drawSize>
+        </graphicData>
+        <altitudeLayer>Item</altitudeLayer>
+        <tickerType>Rare</tickerType>
+        <stackLimit>1</stackLimit>
+        <thingCategories>
+            <li>QuantumStoragePacks</li>
+        </thingCategories>
+        <statBases>
+            <MaxHitPoints>150</MaxHitPoints>
+            <Mass>5</Mass>
+            <Flammability>0.0</Flammability>
+            <WorkToMake>25000</WorkToMake>
+        </statBases>
+        <costList>
+            <ComponentSpacer>1</ComponentSpacer>
+            <Steel>100</Steel>
+            <Plasteel>100</Plasteel>
+        </costList>
+        <comps>
+            <li Class="BetterRimworlds.QuantumStoragePacks.CompProperties_QuantumStoragePack">
+                <maxMassKg>500</maxMassKg>
+                <maxUnits>5000</maxUnits>
+                <chargeWatts>500</chargeWatts>
+                <holdDays>5</holdDays>
+                <decayWattsPerHour>1</decayWattsPerHour>
+                <ejectKgPerWatt>1</ejectKgPerWatt>
+                <defaultStoragePriority>Preferred</defaultStoragePriority>
+                <defaultStorageCategories>
+                    <li>ResourcesRaw</li>
+                    <li>Manufactured</li>
+                    <li>Foods</li>
+                    <li>Items</li>
+                    <li>Weapons</li>
+                    <li>Apparel</li>
+                </defaultStorageCategories>
+            </li>
+        </comps>
+        <inspectorTabs>
+            <li>ITab_Storage</li>
+            <li>BetterRimworlds.QuantumStoragePacks.ITab_QuantumStoragePack</li>
+        </inspectorTabs>
+    </ThingDef>
+</Defs>

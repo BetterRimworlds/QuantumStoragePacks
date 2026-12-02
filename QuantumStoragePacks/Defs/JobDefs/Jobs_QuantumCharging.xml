@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+    <JobDef>
+        <defName>BRW_ChargeQuantumPack</defName>
+        <driverClass>BetterRimworlds.QuantumStoragePacks.JobDriver_ChargeQuantumPack</driverClass>
+        <reportString>hauling TargetA to charge.</reportString>
+        <suspendable>false</suspendable>
+    </JobDef>
+</Defs>

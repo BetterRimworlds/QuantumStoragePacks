@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using RimWorld;
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 
@@ -30,6 +31,11 @@ public class CompProperties_QuantumStoragePack : CompProperties
     public float ejectKgPerWatt = 1f;
     public float chargePerHour = 250f;
 
+    // Defaults for portable packs. Legacy building packs still use
+    // def.building.defaultStorageSettings, so these only affect item packs.
+    public StoragePriority defaultStoragePriority = StoragePriority.Preferred;
+    public List<ThingCategoryDef> defaultStorageCategories;
+
     public CompProperties_QuantumStoragePack()
     {
         this.compClass = typeof(CompQuantumStoragePack);
@@ -39,6 +45,7 @@ public class CompProperties_QuantumStoragePack : CompProperties
 public class QuantumPackThingOwner : ThingOwner<Thing>
 {
     private readonly CompQuantumStoragePack packComp;
+    private bool bypassLimits;
 
     public QuantumPackThingOwner()
         : base()
@@ -63,6 +70,11 @@ public class QuantumPackThingOwner : ThingOwner<Thing>
         if (baseCount <= 0 || this.packComp == null)
         {
             return 0;
+        }
+
+        if (this.bypassLimits)
+        {
+            return baseCount;
         }
 
         return Math.Min(baseCount, this.packComp.GetMaxAcceptableCount(item));
@@ -138,13 +150,22 @@ public class QuantumPackThingOwner : ThingOwner<Thing>
         }
 
         ThingDef itemDef = item.def;
-        if (base.TryAdd(item, canMergeWithExistingStacks))
+        bool prevBypass = this.bypassLimits;
+        this.bypassLimits = true;
+        try
         {
-            this.packComp?.Notify_ItemAdded(itemDef);
-            return true;
-        }
+            if (base.TryAdd(item, canMergeWithExistingStacks))
+            {
+                this.packComp?.Notify_ItemAdded(itemDef);
+                return true;
+            }
 
-        return false;
+            return false;
+        }
+        finally
+        {
+            this.bypassLimits = prevBypass;
+        }
     }
 }
 
@@ -159,6 +180,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     private int offGridStartTick = -1;
     private int lastDecayTick = -1;
     private float pendingEjectKg = 0f;
+    private bool pendingFullEject = false;
 
     private CompPowerTrader powerComp;
 
@@ -166,12 +188,28 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
     public bool IsCharged => this.storedCharge >= this.Props.chargeWatts - 0.001f;
 
+    public bool NeedsCharge => !this.IsCharged;
+
     public bool CanAcceptAnyNewItems =>
         this.IsCharged
+        && !this.pendingFullEject
+        && this.pendingEjectKg <= 0f
         && this.StoredUnitCount < this.Props.maxUnits
         && this.StoredMass < this.Props.maxMassKg - 0.0001f;
 
     public bool IsMinified => this.parent?.ParentHolder is MinifiedThing;
+
+    public bool IsPortableItem => this.parent is Thing_QuantumStoragePack;
+
+    public float StoredCharge => this.storedCharge;
+
+    public float ChargeCapacity => this.Props.chargeWatts;
+
+    public float PendingEjectKg => this.pendingEjectKg;
+
+    public bool PendingFullEject => this.pendingFullEject;
+
+    public bool HasActiveOffGridTimer => this.offGridStartTick >= 0;
 
     public ThingDef EffectiveStoredDef
     {
@@ -259,6 +297,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         this.powerComp = this.parent.GetComp<CompPowerTrader>();
         this.EnsureQuantumContainer();
         this.SyncStoredDef();
+        this.RefreshElapsedTime(allowEjection: true);
         this.UpdatePowerDraw();
     }
 
@@ -274,11 +313,56 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     public override void PostDestroy(DestroyMode mode, Map previousMap)
     {
         base.PostDestroy(mode, previousMap);
-        if (mode != DestroyMode.Vanish && previousMap != null && this.innerContainer != null && this.innerContainer.Count > 0)
+        IntVec3 previousPos = this.parent != null ? this.parent.Position : IntVec3.Invalid;
+        this.RecoverContentsBeforeDestroy(mode, previousMap, previousPos, this.parent?.ParentHolder);
+    }
+
+    /// <summary>
+    /// Extracts stored cargo before the pack is detached from its parent
+    /// container on destruction (e.g., pawn inventory or caravan).
+    /// </summary>
+    public void RecoverContentsBeforeDestroy(DestroyMode mode, Map previousMap, IntVec3 previousPos, IThingHolder previousHolder)
+    {
+        if (mode == DestroyMode.Vanish || this.innerContainer == null || this.innerContainer.Count == 0)
         {
-            this.innerContainer.TryDropAll(this.parent.Position, previousMap, ThingPlaceMode.Near);
-            this.storedDef = null;
+            return;
         }
+
+        this.RefreshElapsedTime(allowEjection: false);
+
+        List<Thing> snapshot = this.innerContainer.InnerListForReading.ToList();
+        for (int i = 0; i < snapshot.Count; i++)
+        {
+            Thing item = snapshot[i];
+            this.innerContainer.Remove(item);
+
+            bool recovered = false;
+            if (previousMap != null && previousPos.IsValid)
+            {
+                recovered = this.TryPlaceAroundPack(item, previousPos, previousMap)
+                    || GenPlace.TryPlaceThing(item, previousPos, previousMap, ThingPlaceMode.Near);
+            }
+            else if (this.TryGetDropLocationFromHolder(null, previousHolder, out IntVec3 dropPos, out Map dropMap))
+            {
+                recovered = this.TryPlaceAroundPack(item, dropPos, dropMap)
+                    || GenPlace.TryPlaceThing(item, dropPos, dropMap, ThingPlaceMode.Near);
+            }
+            else if (TryGetCaravanFromHolder(previousHolder, out Caravan caravan))
+            {
+                recovered = this.TryGiveToCaravan(item, caravan);
+            }
+
+            if (!recovered)
+            {
+                Log.Error($"[QuantumStoragePacks] Could not recover {item.LabelShort} from destroyed {this.parent?.LabelShort ?? "Quantum Storage Pack"}.");
+            }
+        }
+
+        this.storedDef = null;
+        this.pendingEjectKg = 0f;
+        this.pendingFullEject = false;
+        this.offGridStartTick = -1;
+        this.lastDecayTick = -1;
     }
 
     public ThingOwner GetDirectlyHeldThings()
@@ -300,6 +384,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         Scribe_Values.Look(ref this.offGridStartTick, "offGridStartTick", -1);
         Scribe_Values.Look(ref this.lastDecayTick, "lastDecayTick", -1);
         Scribe_Values.Look(ref this.pendingEjectKg, "pendingEjectKg", 0f);
+        Scribe_Values.Look(ref this.pendingFullEject, "pendingFullEject", false);
 
         if (Scribe.mode == LoadSaveMode.PostLoadInit)
         {
@@ -308,6 +393,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             this.innerContainer.dontTickContents = true;
 #endif
             this.SyncStoredDef();
+            this.RefreshElapsedTime(allowEjection: false);
         }
     }
 
@@ -323,16 +409,57 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         }
     }
 
+    internal CompQuantumChargingPad ChargingPad
+    {
+        get
+        {
+            if (!(this.parent is Thing_QuantumStoragePack) || !this.parent.Spawned || this.parent.Map == null)
+            {
+                return null;
+            }
+
+            Building_QuantumChargingPad pad = this.parent.Position.GetFirstThing<Building_QuantumChargingPad>(this.parent.Map);
+            return pad?.GetComp<CompQuantumChargingPad>();
+        }
+    }
+
     private bool HasLiveGridPower()
     {
+        if (this.parent is Thing_QuantumStoragePack)
+        {
+            CompQuantumChargingPad pad = this.ChargingPad;
+            return pad != null && pad.HasLivePower;
+        }
+
         return this.parent.Spawned
             && this.powerComp != null
             && this.powerComp.PowerNet != null
             && this.powerComp.PowerNet.HasActivePowerSource;
     }
 
+    private bool IsGridPowerOn()
+    {
+        if (this.parent is Thing_QuantumStoragePack)
+        {
+            CompQuantumChargingPad pad = this.ChargingPad;
+            return pad != null && pad.HasLivePower;
+        }
+
+        return this.powerComp != null && this.powerComp.PowerOn;
+    }
+
     private void UpdatePowerDraw()
     {
+        if (this.parent is Thing_QuantumStoragePack)
+        {
+            CompQuantumChargingPad pad = this.ChargingPad;
+            if (pad != null)
+            {
+                pad.SyncPowerDraw(this);
+            }
+            return;
+        }
+
         if (this.powerComp == null)
         {
             return;
@@ -348,63 +475,138 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         }
     }
 
-    public override void CompTickRare()
+    /// <summary>
+    /// Public entry point used by the charging pad and by elapsed-time catch-up
+    /// when a pack has been held off the map.
+    /// </summary>
+    public void Notify_ElapsedTime()
     {
-        base.CompTickRare();
+        this.RefreshElapsedTime(allowEjection: true);
+        this.UpdatePowerDraw();
+    }
+
+    /// <summary>
+    /// Supplies charge from an active charging pad while maintaining pending
+    /// ejection debt so recharging cannot erase missed off-grid decay.
+    /// </summary>
+    public void ReceiveGridChargeFromPad(int elapsedTicks)
+    {
+        if (this.parent == null || elapsedTicks <= 0)
+        {
+            return;
+        }
+
+        this.offGridStartTick = -1;
+        this.lastDecayTick = -1;
+        this.TryEjectPendingMass();
+
+        if (!this.IsCharged)
+        {
+            float chargeGain = this.Props.chargePerHour * (elapsedTicks / (float)GenDate.TicksPerHour);
+            this.storedCharge = Mathf.Min(this.Props.chargeWatts, this.storedCharge + chargeGain);
+            if (this.IsCharged)
+            {
+                this.storedCharge = this.Props.chargeWatts;
+            }
+        }
+    }
+
+    public void GetProjectedCharge(out float projectedCharge, out bool projectedIsCharged)
+    {
+        this.ComputeProjectedState(out projectedCharge, out _, out _, out _, out _);
+        projectedIsCharged = projectedCharge >= this.Props.chargeWatts - 0.001f;
+    }
+
+    private void ComputeProjectedState(
+        out float projectedCharge,
+        out float projectedPendingEjectKg,
+        out bool projectedPendingFullEject,
+        out int remainingHoldTicks,
+        out bool isDecaying)
+    {
+        projectedCharge = this.storedCharge;
+        projectedPendingEjectKg = this.pendingEjectKg;
+        projectedPendingFullEject = this.pendingFullEject;
+        remainingHoldTicks = 0;
+        isDecaying = false;
+
+        if (this.HasLiveGridPower())
+        {
+            return;
+        }
+
+        if (this.InnerContainer.Count == 0)
+        {
+            projectedPendingEjectKg = 0f;
+            projectedPendingFullEject = false;
+            return;
+        }
+
+        int now = Find.TickManager?.TicksGame ?? 0;
+        int startTick = this.offGridStartTick >= 0 ? this.offGridStartTick : now;
+        int holdTicks = Mathf.RoundToInt(this.Props.holdDays * GenDate.TicksPerDay);
+        int decayStartTick = startTick + holdTicks;
+
+        if (now < decayStartTick)
+        {
+            remainingHoldTicks = decayStartTick - now;
+            return;
+        }
+
+        isDecaying = true;
+        int decayAnchorTick = Math.Max(this.lastDecayTick, decayStartTick);
+        int elapsedDecayTicks = now - decayAnchorTick;
+        int hoursElapsed = elapsedDecayTicks / GenDate.TicksPerHour;
+
+        if (hoursElapsed > 0)
+        {
+            float wattsLost = Mathf.Min(projectedCharge, hoursElapsed * this.Props.decayWattsPerHour);
+            projectedCharge = Mathf.Max(0f, projectedCharge - wattsLost);
+            projectedPendingEjectKg += wattsLost * this.Props.ejectKgPerWatt;
+        }
+
+        if (projectedCharge <= 0f)
+        {
+            projectedPendingFullEject = true;
+        }
+    }
+
+    private void RefreshElapsedTime(bool allowEjection)
+    {
+        if (this.parent == null)
+        {
+            return;
+        }
 
         this.powerComp ??= this.parent.GetComp<CompPowerTrader>();
         this.SyncStoredDef();
 
-        bool hasLiveGrid = this.HasLiveGridPower();
-
-        // Charging phase: draw 500 W from grid until fully charged.
-        if (!this.IsCharged)
+        if (this.HasLiveGridPower())
         {
-            this.UpdatePowerDraw();
-
-            if (hasLiveGrid && this.powerComp.PowerOn)
+            this.offGridStartTick = -1;
+            this.lastDecayTick = -1;
+            if (allowEjection)
             {
-                float chargeGain = this.Props.chargePerHour * (GenTicks.TickRareInterval / (float)GenDate.TicksPerHour);
-                this.storedCharge = Mathf.Min(this.Props.chargeWatts, this.storedCharge + chargeGain);
-
-                if (this.IsCharged)
-                {
-                    this.storedCharge = this.Props.chargeWatts;
-                    this.offGridStartTick = -1;
-                    this.lastDecayTick = -1;
-                    this.pendingEjectKg = 0f;
-                    this.UpdatePowerDraw();
-                    this.AbsorbItemsOnCell();
-                }
-
-                return;
+                this.TryEjectPendingMass();
             }
-        }
-        else
-        {
-            this.UpdatePowerDraw();
-
-            if (hasLiveGrid)
-            {
-                // Connected to live power: keep hold timer fresh and absorb items on cell.
-                this.offGridStartTick = -1;
-                this.lastDecayTick = -1;
-                this.pendingEjectKg = 0f;
-                this.AbsorbItemsOnCell();
-                return;
-            }
+            return;
         }
 
-        // Off-grid handling: hold stored mass for 5 days with zero loss, then lose 1 W/hr and eject 1 kg/hr.
+        this.ProcessOffGridDecay(allowEjection);
+    }
+
+    private void ProcessOffGridDecay(bool allowEjection)
+    {
+        // Off-grid handling: hold stored mass for 5 days with zero loss, then
+        // lose 1 W/hr and eject 1 kg/hr. The timestamps are deliberately based
+        // on game ticks rather than map-only tick callbacks so held packs catch
+        // up after caravans, save/load, and transport transitions.
         if (this.InnerContainer.Count == 0)
         {
             this.offGridStartTick = -1;
             this.lastDecayTick = -1;
             this.pendingEjectKg = 0f;
-            if (this.IsCharged)
-            {
-                this.AbsorbItemsOnCell();
-            }
+            this.pendingFullEject = false;
             return;
         }
 
@@ -420,11 +622,6 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
         if (now < decayStartTick)
         {
-            // Still inside the 5-day zero-loss hold period.
-            if (this.IsCharged)
-            {
-                this.AbsorbItemsOnCell();
-            }
             return;
         }
 
@@ -445,15 +642,81 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             this.UpdatePowerDraw();
         }
 
-        if (this.pendingEjectKg > 0f && this.InnerContainer.Count > 0)
-        {
-            this.TryEjectSmallestMass(ref this.pendingEjectKg);
-        }
-
         if (this.storedCharge <= 0f && this.InnerContainer.Count > 0)
         {
-            this.EmptyContents(silent: true);
+            this.pendingFullEject = true;
         }
+
+        if (allowEjection)
+        {
+            this.TryEjectPendingMass();
+        }
+    }
+
+    public override void CompTickRare()
+    {
+        base.CompTickRare();
+
+        this.powerComp ??= this.parent.GetComp<CompPowerTrader>();
+        this.SyncStoredDef();
+
+        if (this.IsPortableItem)
+        {
+            if (this.HasLiveGridPower())
+            {
+                // The charging pad drives ReceiveGridChargeFromPad and power draw.
+                // Still clear off-grid hold timers and discharge any pending debt.
+                this.offGridStartTick = -1;
+                this.lastDecayTick = -1;
+                this.TryEjectPendingMass();
+            }
+            else
+            {
+                this.ProcessOffGridDecay(allowEjection: true);
+            }
+
+            return;
+        }
+
+        bool hasLiveGrid = this.HasLiveGridPower();
+        bool powerOn = this.IsGridPowerOn();
+
+        if (hasLiveGrid && powerOn)
+        {
+            // Connected to live power: keep hold timers fresh. Pending ejection
+            // debt is retained until it can actually be discharged, so
+            // recharging cannot erase missing decay.
+            this.offGridStartTick = -1;
+            this.lastDecayTick = -1;
+            this.TryEjectPendingMass();
+
+            if (!this.IsCharged)
+            {
+                this.UpdatePowerDraw();
+
+                float chargeGain = this.Props.chargePerHour * (GenTicks.TickRareInterval / (float)GenDate.TicksPerHour);
+                this.storedCharge = Mathf.Min(this.Props.chargeWatts, this.storedCharge + chargeGain);
+
+                if (this.IsCharged)
+                {
+                    this.storedCharge = this.Props.chargeWatts;
+                    this.UpdatePowerDraw();
+                }
+            }
+            else
+            {
+                this.UpdatePowerDraw();
+            }
+
+            // Legacy installed packs still absorb loose items on their cell.
+            // New item packs use explicit hauling transfers instead, which
+            // avoids fighting a haul job that is already carrying the item.
+            this.AbsorbItemsOnCell();
+            return;
+        }
+
+        this.UpdatePowerDraw();
+        this.ProcessOffGridDecay(allowEjection: true);
     }
 
     public int GetMaxAcceptableCount(Thing item)
@@ -463,12 +726,27 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             return 0;
         }
 
-        if (!this.IsCharged)
+        this.ComputeProjectedState(
+            out float projectedCharge,
+            out float projectedPendingEjectKg,
+            out bool projectedPendingFullEject,
+            out _,
+            out _
+        );
+
+        if (projectedCharge < this.Props.chargeWatts - 0.001f
+            || projectedPendingFullEject
+            || projectedPendingEjectKg > 0f)
         {
             return 0;
         }
 
-        if (item == this.parent || item is Pawn || item is MinifiedThing || item.def.category != ThingCategory.Item)
+        if (item == this.parent
+            || item is Pawn
+            || item is MinifiedThing
+            || item.def.category != ThingCategory.Item
+            || QuantumStoragePackUtility.IsQuantumStoragePackOrWrapper(item)
+            || QuantumStoragePackUtility.IsInsideQuantumStoragePack(item))
         {
             return 0;
         }
@@ -574,22 +852,74 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
     private bool TryGetDropLocation(out IntVec3 position, out Map map)
     {
-        if (this.parent.Spawned && this.parent.Map != null)
+        return this.TryGetDropLocationFromHolder(this.parent, this.parent?.ParentHolder, out position, out map);
+    }
+
+    private bool TryGetDropLocationFromHolder(Thing packThing, IThingHolder holder, out IntVec3 position, out Map map)
+    {
+        if (packThing != null && packThing.Spawned && packThing.Map != null)
         {
-            position = this.parent.Position;
-            map = this.parent.Map;
+            position = packThing.Position;
+            map = packThing.Map;
             return true;
         }
 
-        if (this.parent.ParentHolder is MinifiedThing minified && minified.Spawned && minified.Map != null)
+        if (holder is MinifiedThing minified && minified.Spawned && minified.Map != null)
         {
             position = minified.Position;
             map = minified.Map;
             return true;
         }
 
-        position = IntVec3.Invalid;
-        map = null;
+        IThingHolder rootTarget = holder ?? this;
+        map = ThingOwnerUtility.GetRootMap(rootTarget);
+        position = ThingOwnerUtility.GetRootPosition(rootTarget);
+        return map != null && position.IsValid;
+    }
+
+    private bool TryGetCaravan(out Caravan caravan)
+    {
+        return TryGetCaravanFromHolder(this.parent?.ParentHolder, out caravan);
+    }
+
+    private static bool TryGetCaravanFromHolder(IThingHolder holder, out Caravan caravan)
+    {
+        for (IThingHolder current = holder; current != null; current = current.ParentHolder)
+        {
+            if (current is Caravan found)
+            {
+                caravan = found;
+                return true;
+            }
+        }
+
+        caravan = null;
+        return false;
+    }
+
+    private bool TryGiveToCaravan(Thing thing, Caravan caravan)
+    {
+        Pawn pawn = CaravanInventoryUtility.FindPawnToMoveInventoryTo(
+            thing,
+            caravan.PawnsListForReading,
+            null
+        );
+
+        return pawn != null && pawn.inventory.innerContainer.TryAdd(thing);
+    }
+
+    private bool TryPlaceEjectedThing(Thing thing)
+    {
+        if (this.TryGetDropLocation(out IntVec3 dropCenter, out Map map))
+        {
+            return this.TryPlaceAroundPack(thing, dropCenter, map);
+        }
+
+        if (this.TryGetCaravan(out Caravan caravan))
+        {
+            return this.TryGiveToCaravan(thing, caravan);
+        }
+
         return false;
     }
 
@@ -605,9 +935,34 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         );
     }
 
+    private void TryEjectPendingMass()
+    {
+        if (this.InnerContainer.Count == 0)
+        {
+            this.pendingEjectKg = 0f;
+            this.pendingFullEject = false;
+            return;
+        }
+
+        if (this.pendingFullEject)
+        {
+            if (this.EmptyContents(silent: true, refreshElapsed: false))
+            {
+                this.pendingEjectKg = 0f;
+                this.pendingFullEject = false;
+            }
+            return;
+        }
+
+        if (this.pendingEjectKg > 0f)
+        {
+            this.TryEjectSmallestMass(ref this.pendingEjectKg);
+        }
+    }
+
     private void TryEjectSmallestMass(ref float massToEject)
     {
-        if (!this.TryGetDropLocation(out IntVec3 dropCenter, out Map map))
+        if (!this.TryGetDropLocation(out _, out _) && !this.TryGetCaravan(out _))
         {
             return;
         }
@@ -663,9 +1018,10 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             }
 
             float ejectedMass = MassUtility.FindThingMass(toEject);
-            if (!this.TryPlaceAroundPack(toEject, dropCenter, map))
+            if (!this.TryPlaceEjectedThing(toEject))
             {
-                // Not enough space around the pack: keep remaining items inside.
+                // No valid destination (blocked map cell, no caravan pawn, a
+                // transport holder, and so on): keep the cargo and the debt.
                 if (!toEject.Destroyed && toEject.stackCount > 0)
                 {
                     this.InnerContainer.TryAddBypassLimits(toEject, canMergeWithExistingStacks: true);
@@ -679,16 +1035,16 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         this.SyncStoredDef();
     }
 
-    public bool EmptyContents(bool silent = false)
+    public bool EmptyContents(bool silent = false, bool refreshElapsed = true)
     {
+        if (refreshElapsed)
+        {
+            this.RefreshElapsedTime(allowEjection: false);
+        }
+
         if (this.InnerContainer.Count == 0)
         {
             return true;
-        }
-
-        if (!this.TryGetDropLocation(out IntVec3 dropCenter, out Map map))
-        {
-            return false;
         }
 
         List<Thing> snapshot = this.InnerContainer.InnerListForReading.ToList();
@@ -699,7 +1055,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             Thing item = snapshot[i];
             this.InnerContainer.Remove(item);
 
-            if (!this.TryPlaceAroundPack(item, dropCenter, map))
+            if (!this.TryPlaceEjectedThing(item))
             {
                 remainingStacks++;
                 if (!item.Destroyed && item.stackCount > 0)
@@ -710,11 +1066,18 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         }
 
         this.SyncStoredDef();
+        if (this.InnerContainer.Count == 0)
+        {
+            this.pendingEjectKg = 0f;
+            this.pendingFullEject = false;
+            this.offGridStartTick = -1;
+            this.lastDecayTick = -1;
+        }
 
         if (!silent && remainingStacks > 0)
         {
             Messages.Message(
-                "Not enough space around Quantum Storage Pack; remaining items stayed in the pack.",
+                "BRW_QSP_NotEnoughSpace".Translate(),
                 this.parent,
                 MessageTypeDefOf.CautionInput
             );
@@ -732,8 +1095,8 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
         Command_Action emptyAction = new Command_Action
         {
-            defaultLabel = "Empty Pack",
-            defaultDesc = "Empty all stored contents directly onto the floor around this pack. Items that cannot fit will remain in the pack.",
+            defaultLabel = "BRW_QSP_EmptyPackLabel".Translate(),
+            defaultDesc = "BRW_QSP_EmptyPackDesc".Translate(),
             icon = UI_EMPTY_PACK,
             activateSound = SoundDefOf.Click,
             action = () => this.EmptyContents()
@@ -741,7 +1104,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
         if (this.InnerContainer.Count == 0)
         {
-            emptyAction.Disable("Pack is empty.");
+            emptyAction.Disable("BRW_QSP_PackEmptyDisabled".Translate());
         }
 
         yield return emptyAction;
@@ -750,7 +1113,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     public override string TransformLabel(string label)
     {
         string result = base.TransformLabel(label);
-        if (!this.IsMinified)
+        if (!this.IsPortableItem && !this.IsMinified)
         {
             return result;
         }
@@ -764,62 +1127,90 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         return $"{itemDef.label} {result}";
     }
 
-    private string GetChargeStatusString()
+    private string GetChargeStatusString(float charge)
     {
-        if (this.IsCharged)
+        if (charge >= this.Props.chargeWatts - 0.001f)
         {
-            return "Charged";
+            return "BRW_QSP_StatusCharged".Translate();
         }
 
-        if (this.HasLiveGridPower() && this.powerComp != null && this.powerComp.PowerOn)
+        if (this.HasLiveGridPower() && this.IsGridPowerOn())
         {
-            return "Charging";
+            return "BRW_QSP_StatusCharging".Translate();
         }
 
-        return "Uncharged";
+        return "BRW_QSP_StatusUncharged".Translate();
     }
 
-    private void AppendHoldStatusLine(StringBuilder sb)
+    private void AppendHoldStatusLine(StringBuilder sb, int remainingHoldTicks, bool isDecaying)
     {
-        if (this.HasLiveGridPower() || this.offGridStartTick < 0)
+        if (this.HasLiveGridPower())
         {
             return;
         }
 
-        int holdTicks = Mathf.RoundToInt(this.Props.holdDays * GenDate.TicksPerDay);
-        int remainingHoldTicks = (this.offGridStartTick + holdTicks) - Find.TickManager.TicksGame;
-        sb.Append('\n');
         if (remainingHoldTicks > 0)
         {
             float remainingDays = remainingHoldTicks / (float)GenDate.TicksPerDay;
-            sb.Append($"Hold remaining: {remainingDays:F1} days");
+            sb.Append('\n');
+            sb.Append("BRW_QSP_HoldRemaining".Translate(remainingDays.ToString("F1")));
         }
-        else
+        else if (isDecaying)
         {
-            sb.Append("Power decaying: -1 W/hr (ejecting 1 kg/hr)");
+            sb.Append('\n');
+            sb.Append("BRW_QSP_PowerDecaying".Translate());
         }
     }
 
     public string GetMinifiedInspectString()
     {
+        this.ComputeProjectedState(
+            out float projectedCharge,
+            out float projectedPendingEjectKg,
+            out bool projectedPendingFullEject,
+            out int remainingHoldTicks,
+            out bool isDecaying
+        );
+
         StringBuilder sb = new StringBuilder();
         ThingDef itemDef = this.EffectiveStoredDef;
 
         if (itemDef != null)
         {
-            sb.Append($"Stored: {itemDef.LabelCap} ({this.StoredUnitCount} / {this.Props.maxUnits} units, {this.StoredMass:F1} / {this.Props.maxMassKg:F0} kg)");
+            sb.Append("BRW_QSP_MinifiedStored".Translate(
+                itemDef.LabelCap,
+                this.StoredUnitCount,
+                this.Props.maxUnits,
+                this.StoredMass.ToString("F1"),
+                this.Props.maxMassKg.ToString("F0")
+            ));
         }
         else
         {
-            sb.Append($"Stored: Empty (0 / {this.Props.maxMassKg:F0} kg)");
+            sb.Append("BRW_QSP_StoredEmpty".Translate(this.Props.maxMassKg.ToString("F0")));
         }
 
         sb.Append('\n');
-        sb.Append($"Charge: {this.storedCharge:F0} / {this.Props.chargeWatts:F0} W ({this.GetChargeStatusString()})");
+        sb.Append("BRW_QSP_ChargeLine".Translate(
+            projectedCharge.ToString("F0"),
+            this.Props.chargeWatts.ToString("F0"),
+            this.GetChargeStatusString(projectedCharge)
+        ));
 
         if (itemDef != null)
         {
-            this.AppendHoldStatusLine(sb);
+            this.AppendHoldStatusLine(sb, remainingHoldTicks, isDecaying);
+        }
+
+        if (projectedPendingFullEject)
+        {
+            sb.Append('\n');
+            sb.Append("BRW_QSP_PendingFullEjection".Translate());
+        }
+        else if (projectedPendingEjectKg > 0f)
+        {
+            sb.Append('\n');
+            sb.Append("BRW_QSP_PendingEjection".Translate(projectedPendingEjectKg.ToString("F1")));
         }
 
         return sb.ToString();
@@ -827,24 +1218,93 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
     public override string CompInspectStringExtra()
     {
+        this.ComputeProjectedState(
+            out float projectedCharge,
+            out float projectedPendingEjectKg,
+            out bool projectedPendingFullEject,
+            out int remainingHoldTicks,
+            out bool isDecaying
+        );
+
         StringBuilder sb = new StringBuilder();
-        sb.Append($"Charge: {this.storedCharge:F0} / {this.Props.chargeWatts:F0} W ({this.GetChargeStatusString()})");
+        sb.Append("BRW_QSP_ChargeLine".Translate(
+            projectedCharge.ToString("F0"),
+            this.Props.chargeWatts.ToString("F0"),
+            this.GetChargeStatusString(projectedCharge)
+        ));
 
         ThingDef itemDef = this.EffectiveStoredDef;
         if (itemDef != null)
         {
             sb.Append('\n');
-            sb.Append($"Stored: {itemDef.LabelCap} ({this.StoredUnitCount} / {this.Props.maxUnits} units)");
+            sb.Append("BRW_QSP_InspectStored".Translate(itemDef.LabelCap, this.StoredUnitCount, this.Props.maxUnits));
             sb.Append('\n');
-            sb.Append($"Mass: {this.StoredMass:F1} / {this.Props.maxMassKg:F0} kg");
-            this.AppendHoldStatusLine(sb);
+            sb.Append("BRW_QSP_InspectMass".Translate(this.StoredMass.ToString("F1"), this.Props.maxMassKg.ToString("F0")));
+            this.AppendHoldStatusLine(sb, remainingHoldTicks, isDecaying);
         }
         else
         {
             sb.Append('\n');
-            sb.Append($"Stored: Empty (0 / {this.Props.maxMassKg:F0} kg)");
+            sb.Append("BRW_QSP_StoredEmpty".Translate(this.Props.maxMassKg.ToString("F0")));
+        }
+
+        if (projectedPendingFullEject)
+        {
+            sb.Append('\n');
+            sb.Append("BRW_QSP_PendingFullEjection".Translate());
+        }
+        else if (projectedPendingEjectKg > 0f)
+        {
+            sb.Append('\n');
+            sb.Append("BRW_QSP_PendingEjection".Translate(projectedPendingEjectKg.ToString("F1")));
         }
 
         return sb.ToString();
+    }
+
+    public bool ContentsGroupCompatibleWith(CompQuantumStoragePack other)
+    {
+        if (other == null)
+        {
+            return false;
+        }
+
+        if (this.IsCharged != other.IsCharged
+            || Mathf.RoundToInt(this.StoredCharge) != Mathf.RoundToInt(other.StoredCharge)
+            || Mathf.RoundToInt(this.PendingEjectKg * 10f) != Mathf.RoundToInt(other.PendingEjectKg * 10f)
+            || this.PendingFullEject != other.PendingFullEject
+            || this.HasActiveOffGridTimer != other.HasActiveOffGridTimer
+            || this.EffectiveStoredDef != other.EffectiveStoredDef
+            || this.StoredUnitCount != other.StoredUnitCount)
+        {
+            return false;
+        }
+
+        if (this.StoredUnitCount > 0)
+        {
+            if (Mathf.Abs(this.StoredMass - other.StoredMass) > 0.05f)
+            {
+                return false;
+            }
+
+            Thing firstA = this.innerContainer != null && this.innerContainer.Count > 0 ? this.innerContainer[0] : null;
+            Thing firstB = other.innerContainer != null && other.innerContainer.Count > 0 ? other.innerContainer[0] : null;
+            if (firstA != null && firstB != null)
+            {
+                if (firstA.Stuff != firstB.Stuff)
+                {
+                    return false;
+                }
+
+                bool hasQualA = firstA.TryGetQuality(out QualityCategory qualA);
+                bool hasQualB = firstB.TryGetQuality(out QualityCategory qualB);
+                if (hasQualA != hasQualB || (hasQualA && qualA != qualB))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

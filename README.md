@@ -3,6 +3,13 @@
 Part of the [Better Rimworlds](https://github.com/BetterRimworlds) collection — Stargate-inspired
 tech for multi-century hub-world colonies.
 
+Quantum storage packs are haulable items, not installed buildings. Haulers deliver
+packs that need charging to empty, powered 1×1 quantum charging pads before ordinary
+storage hauling. Each pad drops the fully charged pack onto nearby floor for pickup.
+Configure storage filters and priority on the pack itself to have haulers load it.
+The loaded pack can be picked up, dropped, and carried on caravans without losing
+its contents.
+
 ## Supported RimWorld Versions
 
 - RimWorld 1.2

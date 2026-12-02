@@ -2,7 +2,7 @@
 <Defs>
     <ThingDef ParentName="BuildingBase">
         <defName>QuantumStoragePack</defName>
-        <label>quantum storage pack</label>
+        <label>quantum storage pack (legacy)</label>
         <description>A compact quantum containment pack crafted at a fabrication bench. Once charged with 500 W from a power grid, it stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. It holds stored mass for 5 days with zero power loss, then loses 1 W per hour while ejecting the smallest 1 kg of stored items first. Minifiable and caravan-ready.</description>
         <thingClass>BetterRimworlds.QuantumStoragePacks.Building_QuantumStoragePack</thingClass>
         <graphicData>
@@ -21,33 +21,22 @@
         <surfaceType>Item</surfaceType>
         <canOverlapZones>false</canOverlapZones>
         <minifiedDef>MinifiedThing</minifiedDef>
+        <tradeability>None</tradeability>
+        <scatterableOnMapGen>false</scatterableOnMapGen>
         <thingCategories>
-            <li>BuildingsMisc</li>
+            <li>QuantumStoragePacksLegacy</li>
         </thingCategories>
         <statBases>
-            <WorkToMake>25000</WorkToMake>
             <MaxHitPoints>150</MaxHitPoints>
             <Mass>5</Mass>
             <Flammability>0.0</Flammability>
         </statBases>
-        <costList>
-            <ComponentSpacer>1</ComponentSpacer>
-            <Steel>100</Steel>
-            <Plasteel>100</Plasteel>
-        </costList>
-        <recipeMaker>
-            <researchPrerequisite>BRW_QuantumStoragePacks</researchPrerequisite>
-            <workSpeedStat>GeneralLaborSpeed</workSpeedStat>
-            <workSkill>Crafting</workSkill>
-            <effectWorking>Smith</effectWorking>
-            <soundWorking>Recipe_Machining</soundWorking>
-            <skillRequirements>
-                <Crafting>8</Crafting>
-            </skillRequirements>
-            <recipeUsers>
-                <li>FabricationBench</li>
-            </recipeUsers>
-        </recipeMaker>
+        <!--
+            This building definition is retained for save compatibility only.
+            Existing players' bills still refer to the generated recipe name
+            Make_QuantumStoragePack, which now lives in the explicit recipe
+            definition and produces QuantumStoragePackItem.
+        -->
         <building>
             <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
             <ignoreStoredThingsBeauty>true</ignoreStoredThingsBeauty>

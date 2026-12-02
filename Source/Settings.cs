@@ -28,7 +28,7 @@ public class Settings : ModSettings
         Listing_Standard listing_Standard = new Listing_Standard();
         listing_Standard.Begin(inRect);
 
-        listing_Standard.CheckboxLabeled("Print debug messages?", ref debugMode);
+        listing_Standard.CheckboxLabeled("BRW_QSP_PrintDebugMessages".Translate(), ref debugMode);
 
         listing_Standard.End();
 
