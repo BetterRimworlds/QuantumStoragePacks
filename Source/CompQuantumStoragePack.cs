@@ -189,6 +189,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     private bool pendingFullEject = false;
     private float cachedStoredMass;
     private bool storedMassDirty = true;
+    private bool announcedAcceptingHaul;
 
     private CompPowerTrader powerComp;
     private bool wasCargoFull;
@@ -627,6 +628,28 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
         this.SyncStoredDef();
         this.TryEjectPendingMass();
         this.UpdatePowerDraw();
+        this.SyncStoredHaulables();
+    }
+
+    /// <summary>
+    /// Put already-stored items back on the haul list when this pack becomes
+    /// a better destination. Filter edits pass force so a pack that was
+    /// already accepting still picks up the newly allowed def.
+    /// </summary>
+    internal void SyncStoredHaulables(bool force = false)
+    {
+        if (this.parent == null || !this.parent.Spawned || this.parent.Map == null)
+        {
+            return;
+        }
+
+        bool accepting = this.CanAcceptAnyNewItems;
+        if (force || (accepting && !this.announcedAcceptingHaul))
+        {
+            QuantumStoragePackUtility.RecalcStoredHaulables(this.parent.Map);
+        }
+
+        this.announcedAcceptingHaul = accepting;
     }
 
     /// <summary>
@@ -651,6 +674,8 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
                 this.storedCharge = this.Props.chargeWatts;
             }
         }
+
+        this.SyncStoredHaulables();
     }
 
     public void GetProjectedCharge(out float projectedCharge, out bool projectedIsCharged)
@@ -728,6 +753,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
                 this.ApplyOffGridDecay(GenTicks.TickRareInterval);
             }
 
+            this.SyncStoredHaulables();
             return;
         }
 
@@ -761,11 +787,13 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             // New item packs use explicit hauling transfers instead, which
             // avoids fighting a haul job that is already carrying the item.
             this.AbsorbItemsOnCell();
+            this.SyncStoredHaulables();
             return;
         }
 
         this.UpdatePowerDraw();
         this.ApplyOffGridDecay(GenTicks.TickRareInterval);
+        this.SyncStoredHaulables();
     }
 
     public int GetMaxAcceptableCount(Thing item)

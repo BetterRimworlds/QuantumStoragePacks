@@ -43,6 +43,10 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
     public void Notify_SettingsChanged()
     {
         QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
+        if (this.Spawned && this.Map != null)
+        {
+            this.PackComp?.SyncStoredHaulables(force: true);
+        }
     }
 
     public bool Accepts(Thing t)
@@ -67,6 +71,7 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
         this.settings ??= new StorageSettings(this);
         QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
         base.SpawnSetup(map, respawningAfterLoad);
+        this.PackComp?.SyncStoredHaulables(force: true);
     }
 
     public override void ExposeData()

@@ -50,6 +50,7 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
         if (this.Spawned && this.Map != null)
         {
             this.Map.haulDestinationManager.Notify_HaulDestinationChangedPriority();
+            this.PackComp?.SyncStoredHaulables(force: true);
         }
     }
 
@@ -94,6 +95,7 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
         QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
         base.SpawnSetup(map, respawningAfterLoad);
         this.PackComp?.Notify_ElapsedTime();
+        this.PackComp?.SyncStoredHaulables(force: true);
     }
 
     public override void ExposeData()

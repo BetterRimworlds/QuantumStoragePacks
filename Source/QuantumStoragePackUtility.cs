@@ -34,6 +34,36 @@ public static class QuantumStoragePackUtility
         }
     }
 
+    /// <summary>
+    /// Items already in a stockpile stay off the haul list until their cell is
+    /// checked again. Spawning a pack or changing what it accepts does not
+    /// check those cells. Walk them now. Do not call
+    /// ListerHaulables.Notify_SlotGroupChanged: that also strips haul
+    /// designations from items the stockpile still accepts.
+    /// </summary>
+    public static void RecalcStoredHaulables(Map map)
+    {
+        if (map?.listerHaulables == null || map.haulDestinationManager == null)
+        {
+            return;
+        }
+
+        List<SlotGroup> groups = map.haulDestinationManager.AllGroupsListForReading;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            List<IntVec3> cells = groups[i]?.CellsList;
+            if (cells == null)
+            {
+                continue;
+            }
+
+            for (int c = 0; c < cells.Count; c++)
+            {
+                map.listerHaulables.RecalcAllInCell(cells[c]);
+            }
+        }
+    }
+
     public static bool IsQuantumStoragePackThing(Thing thing)
     {
         return thing is Thing_QuantumStoragePack || thing is Building_QuantumStoragePack;
