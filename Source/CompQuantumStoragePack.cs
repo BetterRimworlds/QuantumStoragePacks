@@ -96,6 +96,9 @@ public class QuantumPackThingOwner : ThingOwner<Thing>
 
         ThingDef itemDef = item.def;
         int added = base.TryAdd(item, clamped, canMergeWithExistingStacks);
+        // A merge can grow an existing stack and still return 0 when the
+        // remainder does not fit. Count alone does not show that.
+        this.packComp.Notify_StoredMassChanged();
         if (added > 0)
         {
             this.packComp.Notify_ItemAdded(itemDef);
@@ -121,7 +124,9 @@ public class QuantumPackThingOwner : ThingOwner<Thing>
         if (allowed < item.stackCount)
         {
             Thing split = item.SplitOff(allowed);
-            if (base.TryAdd(split, canMergeWithExistingStacks))
+            bool added = base.TryAdd(split, canMergeWithExistingStacks);
+            this.packComp.Notify_StoredMassChanged();
+            if (added)
             {
                 this.packComp.Notify_ItemAdded(itemDef);
             }
@@ -133,7 +138,9 @@ public class QuantumPackThingOwner : ThingOwner<Thing>
             return false;
         }
 
-        if (base.TryAdd(item, canMergeWithExistingStacks))
+        bool addedWhole = base.TryAdd(item, canMergeWithExistingStacks);
+        this.packComp.Notify_StoredMassChanged();
+        if (addedWhole)
         {
             this.packComp.Notify_ItemAdded(itemDef);
             return true;
@@ -154,7 +161,9 @@ public class QuantumPackThingOwner : ThingOwner<Thing>
         this.bypassLimits = true;
         try
         {
-            if (base.TryAdd(item, canMergeWithExistingStacks))
+            bool added = base.TryAdd(item, canMergeWithExistingStacks);
+            this.packComp?.Notify_StoredMassChanged();
+            if (added)
             {
                 this.packComp?.Notify_ItemAdded(itemDef);
                 return true;
@@ -178,6 +187,8 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     private ThingDef storedDef;
     private float storedCharge = 0f;
     private bool pendingFullEject = false;
+    private float cachedStoredMass;
+    private bool storedMassDirty = true;
 
     private CompPowerTrader powerComp;
     private bool wasCargoFull;
@@ -331,9 +342,26 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
     public ThingDef StoredDef => this.storedDef;
 
-    public float StoredMass => this.innerContainer == null
-        ? 0f
-        : MassUtility.CalculateTotalMass(this.innerContainer.InnerListForReading);
+    public float StoredMass
+    {
+        get
+        {
+            if (this.storedMassDirty)
+            {
+                this.cachedStoredMass = this.innerContainer == null
+                    ? 0f
+                    : MassUtility.CalculateTotalMass(this.innerContainer.InnerListForReading);
+                this.storedMassDirty = false;
+            }
+
+            return this.cachedStoredMass;
+        }
+    }
+
+    internal void Notify_StoredMassChanged()
+    {
+        this.storedMassDirty = true;
+    }
 
     public int StoredUnitCount
     {
@@ -395,6 +423,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             this.storedDef ??= itemDef;
         }
 
+        this.Notify_StoredMassChanged();
         this.RefreshCargoHauling();
     }
 
