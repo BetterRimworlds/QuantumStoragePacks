@@ -42,6 +42,7 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
 
     public void Notify_SettingsChanged()
     {
+        QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
     }
 
     public bool Accepts(Thing t)
@@ -57,6 +58,15 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
         {
             this.settings.CopyFrom(this.def.building.defaultStorageSettings);
         }
+
+        QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
+    }
+
+    public override void SpawnSetup(Map map, bool respawningAfterLoad)
+    {
+        this.settings ??= new StorageSettings(this);
+        QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
+        base.SpawnSetup(map, respawningAfterLoad);
     }
 
     public override void ExposeData()
@@ -70,6 +80,11 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
             {
                 this.settings.CopyFrom(this.def.building.defaultStorageSettings);
             }
+        }
+
+        if (Scribe.mode == LoadSaveMode.PostLoadInit)
+        {
+            QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
         }
     }
 

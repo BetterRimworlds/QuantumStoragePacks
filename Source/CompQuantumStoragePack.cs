@@ -33,7 +33,7 @@ public class CompProperties_QuantumStoragePack : CompProperties
     public float decayWattsPerHour = 1f;
     public float ejectKgPerWatt = 1f;
 
-    // Legacy building packs use def.building.defaultStorageSettings instead.
+    // Retained so older XML patches still load. Pack priority is fixed in code.
     public StoragePriority defaultStoragePriority = StoragePriority.Preferred;
 
     public CompProperties_QuantumStoragePack()

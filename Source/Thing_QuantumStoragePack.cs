@@ -46,6 +46,7 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
 
     public void Notify_SettingsChanged()
     {
+        QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
         if (this.Spawned && this.Map != null)
         {
             this.Map.haulDestinationManager.Notify_HaulDestinationChangedPriority();
@@ -67,11 +68,7 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
         }
 
         this.settings = new StorageSettings(this);
-        CompProperties_QuantumStoragePack props = this.PackComp?.Props;
-        if (props != null)
-        {
-            this.settings.Priority = props.defaultStoragePriority;
-        }
+        QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
     }
 
     public void CopySettingsFrom(StorageSettings other)
@@ -93,8 +90,9 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
 
     public override void SpawnSetup(Map map, bool respawningAfterLoad)
     {
-        base.SpawnSetup(map, respawningAfterLoad);
         this.EnsureStorageSettings();
+        QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
+        base.SpawnSetup(map, respawningAfterLoad);
         this.PackComp?.Notify_ElapsedTime();
     }
 
@@ -106,6 +104,7 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
         if (Scribe.mode == LoadSaveMode.PostLoadInit)
         {
             this.EnsureStorageSettings();
+            QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
         }
     }
 

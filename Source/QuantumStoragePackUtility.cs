@@ -22,6 +22,18 @@ public static class QuantumStoragePackUtility
 {
     public const int MaxConcurrentHaulers = 16;
 
+    // StoragePriority ends at Critical. Haul code orders destinations by the
+    // enum's integer value, so one past Critical outranks every stockpile.
+    public static readonly StoragePriority PackStoragePriority = (StoragePriority)((int)StoragePriority.Critical + 1);
+
+    public static void EnforcePackStoragePriority(StorageSettings settings)
+    {
+        if (settings != null && settings.Priority != PackStoragePriority)
+        {
+            settings.Priority = PackStoragePriority;
+        }
+    }
+
     public static bool IsQuantumStoragePackThing(Thing thing)
     {
         return thing is Thing_QuantumStoragePack || thing is Building_QuantumStoragePack;

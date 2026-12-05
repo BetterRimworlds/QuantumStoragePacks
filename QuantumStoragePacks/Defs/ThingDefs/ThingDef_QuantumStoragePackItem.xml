@@ -3,7 +3,7 @@
     <ThingDef ParentName="ResourceBase">
         <defName>QuantumStoragePackItem</defName>
         <label>quantum storage pack</label>
-        <description>A compact quantum containment pack. Haul it to a charging pad, charge it from the power grid, then configure its storage filters and priority. A charged pack stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. Off-grid charge lasts 5 days at full 500 kg mass and scales proportionally longer for lighter loads; if charge hits 0, the containment field fails completely and all stored contents are immediately ejected. Pick it up and haul it like any other item; no installation is required.</description>
+        <description>A compact quantum containment pack. Haul it to a charging pad, charge it from the power grid, then configure its storage filters. Haulers prefer it over every stockpile, including Critical ones. A charged pack stores up to 500 kg (or 5,000 units, whichever is less) of a single item type like a high-capacity shelf. Off-grid charge lasts 5 days at full 500 kg mass and scales proportionally longer for lighter loads; if charge hits 0, the containment field fails completely and all stored contents are immediately ejected. Pick it up and haul it like any other item; no installation is required.</description>
         <thingClass>BetterRimworlds.QuantumStoragePacks.Thing_QuantumStoragePack</thingClass>
         <graphicData>
             <texPath>Things/Buildings/QuantumStoragePack</texPath>
@@ -37,7 +37,7 @@
             </li>
         </comps>
         <inspectorTabs>
-            <li>ITab_Storage</li>
+            <li>BetterRimworlds.QuantumStoragePacks.ITab_QuantumPackStorage</li>
             <li>BetterRimworlds.QuantumStoragePacks.ITab_QuantumStoragePack</li>
         </inspectorTabs>
     </ThingDef>
