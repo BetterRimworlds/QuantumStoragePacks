@@ -27,7 +27,14 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
 
     public bool StorageTabVisible => this.PackComp?.EffectiveStoredDef == null;
 
-    public bool HaulDestinationEnabled => this.PackComp != null && this.PackComp.CanAcceptAnyNewItems;
+    public bool HaulDestinationEnabled
+    {
+        get
+        {
+            CompQuantumStoragePack comp = this.packComp ??= this.GetComp<CompQuantumStoragePack>();
+            return comp != null && comp.CanAcceptAnyNewItems;
+        }
+    }
 
     public StorageSettings GetStoreSettings()
     {
@@ -51,7 +58,8 @@ public class Building_QuantumStoragePack : Building, IHaulDestination, IStoreSet
 
     public bool Accepts(Thing t)
     {
-        return this.PackComp != null && this.PackComp.CanAccept(t);
+        CompQuantumStoragePack comp = this.packComp ??= this.GetComp<CompQuantumStoragePack>();
+        return comp != null && comp.CanAccept(t);
     }
 
     public override void PostMake()

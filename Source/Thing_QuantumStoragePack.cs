@@ -31,12 +31,18 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
 
     public bool StorageTabVisible => this.PackComp?.EffectiveStoredDef == null;
 
-    public bool HaulDestinationEnabled => this.PackComp != null && this.PackComp.CanAcceptAnyNewItems;
+    public bool HaulDestinationEnabled
+    {
+        get
+        {
+            CompQuantumStoragePack comp = this.packComp ??= this.GetComp<CompQuantumStoragePack>();
+            return comp != null && comp.CanAcceptAnyNewItems;
+        }
+    }
 
     public StorageSettings GetStoreSettings()
     {
-        this.EnsureStorageSettings();
-        return this.settings;
+        return this.settings ?? this.EnsureStorageSettings();
     }
 
     public StorageSettings GetParentStoreSettings()
@@ -56,20 +62,25 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
 
     public bool Accepts(Thing t)
     {
-        return this.Spawned
-            && this.PackComp != null
-            && this.PackComp.CanAccept(t);
+        if (!this.Spawned)
+        {
+            return false;
+        }
+
+        CompQuantumStoragePack comp = this.packComp ??= this.GetComp<CompQuantumStoragePack>();
+        return comp != null && comp.CanAccept(t);
     }
 
-    private void EnsureStorageSettings()
+    private StorageSettings EnsureStorageSettings()
     {
         if (this.settings != null)
         {
-            return;
+            return this.settings;
         }
 
         this.settings = new StorageSettings(this);
         QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
+        return this.settings;
     }
 
     public void CopySettingsFrom(StorageSettings other)
@@ -94,6 +105,7 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
         this.EnsureStorageSettings();
         QuantumStoragePackUtility.EnforcePackStoragePriority(this.settings);
         base.SpawnSetup(map, respawningAfterLoad);
+        Patch_StoreUtility_NonSlotFaction.RegisterPack(map, this);
         this.PackComp?.Notify_ElapsedTime();
         this.PackComp?.SyncStoredHaulables(force: true);
     }
@@ -114,6 +126,7 @@ public class Thing_QuantumStoragePack : ThingWithComps, IStoreSettingsParent, IH
     {
         Map map = this.Map;
         IntVec3 pos = this.Position;
+        Patch_StoreUtility_NonSlotFaction.UnregisterPack(map, this);
         QuantumStoragePackUtility.CancelDestinationJobsTargeting(map, this);
         base.DeSpawn(mode);
 

@@ -13,6 +13,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using RimWorld;
 using Verse;
@@ -29,7 +30,40 @@ namespace BetterRimworlds.QuantumStoragePacks;
 [HarmonyPatch]
 internal static class Patch_StoreUtility_NonSlotFaction
 {
-    private static readonly FieldInfo FactionField = AccessTools.Field(typeof(Thing), "factionInt");
+    private static readonly AccessTools.FieldRef<Thing, Faction> FactionFieldRef =
+        AccessTools.FieldRefAccess<Thing, Faction>("factionInt");
+
+    private static readonly ConditionalWeakTable<Map, List<Thing_QuantumStoragePack>> SpawnedPacksByMap = new();
+
+    [ThreadStatic]
+    private static List<Thing_QuantumStoragePack> PatchedPackStack;
+
+    internal static void RegisterPack(Map map, Thing_QuantumStoragePack pack)
+    {
+        if (map == null || pack == null)
+        {
+            return;
+        }
+
+        List<Thing_QuantumStoragePack> list = SpawnedPacksByMap.GetOrCreateValue(map);
+        if (!list.Contains(pack))
+        {
+            list.Add(pack);
+        }
+    }
+
+    internal static void UnregisterPack(Map map, Thing_QuantumStoragePack pack)
+    {
+        if (map == null || pack == null)
+        {
+            return;
+        }
+
+        if (SpawnedPacksByMap.TryGetValue(map, out List<Thing_QuantumStoragePack> list))
+        {
+            list.Remove(pack);
+        }
+    }
 
     public static MethodBase TargetMethod()
     {
@@ -70,7 +104,8 @@ internal static class Patch_StoreUtility_NonSlotFaction
 
     internal struct SearchState
     {
-        public List<Thing_QuantumStoragePack> FactionPatchedPacks;
+        public int PatchedStartIndex;
+        public int PatchedCount;
         public Thing PreviousSearchItem;
     }
 
@@ -80,21 +115,30 @@ internal static class Patch_StoreUtility_NonSlotFaction
         QuantumPackHaulSearchContext.SearchItem = __0;
         QuantumPackHaulSearchContext.Depth++;
 
-        if (FactionField == null || map?.haulDestinationManager == null || faction != Faction.OfPlayer)
+        if (FactionFieldRef == null
+            || map == null
+            || faction != Faction.OfPlayer
+            || !SpawnedPacksByMap.TryGetValue(map, out List<Thing_QuantumStoragePack> packs)
+            || packs.Count == 0)
         {
             return;
         }
 
-        List<IHaulDestination> destinations = map.haulDestinationManager.AllHaulDestinationsListInPriorityOrder;
-        for (int i = 0; i < destinations.Count; i++)
+        List<Thing_QuantumStoragePack> stack = PatchedPackStack ??= new List<Thing_QuantumStoragePack>(8);
+        int startIndex = stack.Count;
+
+        for (int i = 0; i < packs.Count; i++)
         {
-            if (destinations[i] is Thing_QuantumStoragePack pack && pack.Faction == null)
+            Thing_QuantumStoragePack pack = packs[i];
+            if (pack != null && pack.Spawned && pack.Faction == null)
             {
-                FactionField.SetValue(pack, faction);
-                __state.FactionPatchedPacks ??= new List<Thing_QuantumStoragePack>();
-                __state.FactionPatchedPacks.Add(pack);
+                FactionFieldRef(pack) = faction;
+                stack.Add(pack);
             }
         }
+
+        __state.PatchedStartIndex = startIndex;
+        __state.PatchedCount = stack.Count - startIndex;
     }
 
     public static void Finalizer(ref SearchState __state)
@@ -102,21 +146,34 @@ internal static class Patch_StoreUtility_NonSlotFaction
         QuantumPackHaulSearchContext.Depth = Math.Max(0, QuantumPackHaulSearchContext.Depth - 1);
         QuantumPackHaulSearchContext.SearchItem = __state.PreviousSearchItem;
 
-        List<Thing_QuantumStoragePack> patched = __state.FactionPatchedPacks;
-        if (patched == null || FactionField == null)
+        int count = __state.PatchedCount;
+        if (count <= 0 || FactionFieldRef == null)
         {
             return;
         }
 
-        for (int i = 0; i < patched.Count; i++)
+        List<Thing_QuantumStoragePack> stack = PatchedPackStack;
+        if (stack == null)
         {
-            Thing_QuantumStoragePack pack = patched[i];
+            return;
+        }
+
+        int startIndex = __state.PatchedStartIndex;
+        int endIndex = Math.Min(stack.Count, startIndex + count);
+        for (int i = endIndex - 1; i >= startIndex; i--)
+        {
+            Thing_QuantumStoragePack pack = stack[i];
             if (pack != null)
             {
-                FactionField.SetValue(pack, null);
+                FactionFieldRef(pack) = null;
             }
         }
 
-        __state.FactionPatchedPacks = null;
+        if (startIndex < stack.Count)
+        {
+            stack.RemoveRange(startIndex, Math.Min(count, stack.Count - startIndex));
+        }
+
+        __state.PatchedCount = 0;
     }
 }

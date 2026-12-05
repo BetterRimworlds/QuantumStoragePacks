@@ -188,19 +188,28 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     private float storedCharge = 0f;
     private bool pendingFullEject = false;
     private float cachedStoredMass;
-    private bool storedMassDirty = true;
+    private int cachedStoredUnitCount;
+    private float cachedMinUnitMass;
+    private bool storedContentsDirty = true;
     private bool announcedAcceptingHaul;
 
+    private CompProperties_QuantumStoragePack cachedProps;
     private CompPowerTrader powerComp;
     private bool wasCargoFull;
 
-    public CompProperties_QuantumStoragePack Props => (CompProperties_QuantumStoragePack)this.props;
+    public CompProperties_QuantumStoragePack Props => this.cachedProps ??= (CompProperties_QuantumStoragePack)this.props;
+
+    public override void Initialize(CompProperties props)
+    {
+        base.Initialize(props);
+        this.cachedProps = props as CompProperties_QuantumStoragePack;
+    }
 
     // Loaded packs head to a charger once their remaining off-grid charge
     // reaches three days or less relative to their stored mass.
     public const float AutoChargeThresholdDays = 3f;
 
-    public bool IsCharged => this.storedCharge >= this.Props.chargeWatts - 0.001f;
+    public bool IsCharged => this.storedCharge >= (this.cachedProps ?? this.Props).chargeWatts - 0.001f;
 
     public bool NeedsCharge => !this.IsCharged;
 
@@ -213,15 +222,16 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     {
         get
         {
+            CompProperties_QuantumStoragePack props = this.cachedProps ?? this.Props;
             if (this.innerContainer == null || this.innerContainer.Count == 0
-                || this.Props.holdDays <= 0f
-                || this.Props.maxMassKg <= 0f)
+                || props.holdDays <= 0f
+                || props.maxMassKg <= 0f)
             {
                 return 0f;
             }
 
-            float massRatio = Mathf.Max(0.001f, this.StoredMass / this.Props.maxMassKg);
-            return (this.Props.chargeWatts / this.Props.holdDays) * massRatio;
+            float massRatio = Mathf.Max(0.001f, this.StoredMass / props.maxMassKg);
+            return (props.chargeWatts / props.holdDays) * massRatio;
         }
     }
 
@@ -266,8 +276,7 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             return false;
         }
 
-        this.ComputeProjectedState(out float projectedCharge, out _, out _);
-        return this.GetRemainingChargeDays(projectedCharge) <= days + 0.0001f;
+        return this.GetRemainingChargeDays(this.storedCharge) <= days + 0.0001f;
     }
 
     public bool IsCargoFull
@@ -279,21 +288,19 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
                 return false;
             }
 
-            if (this.StoredUnitCount >= this.Props.maxUnits)
+            if (this.storedContentsDirty)
+            {
+                this.RefreshStoredTotals();
+            }
+
+            CompProperties_QuantumStoragePack props = this.cachedProps ?? this.Props;
+            if (this.cachedStoredUnitCount >= props.maxUnits)
             {
                 return true;
             }
 
-            float remainingMass = this.Props.maxMassKg - this.StoredMass;
-            foreach (Thing item in this.innerContainer.InnerListForReading)
-            {
-                if (FitsOneUnit(remainingMass, item.GetStatValue(StatDefOf.Mass)))
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            float remainingMass = props.maxMassKg - this.cachedStoredMass;
+            return !FitsOneUnit(remainingMass, this.cachedMinUnitMass);
         }
     }
 
@@ -301,20 +308,30 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     {
         get
         {
-            if (this.pendingFullEject
-                || this.StoredUnitCount >= this.Props.maxUnits
-                || this.StoredMass >= this.Props.maxMassKg - 0.0001f)
+            if (this.pendingFullEject)
             {
                 return false;
             }
 
-            if (this.StoredUnitCount == 0)
+            if (this.storedContentsDirty)
             {
-                return this.IsCharged;
+                this.RefreshStoredTotals();
             }
 
-            this.ComputeProjectedState(out float projectedCharge, out bool projectedPendingFullEject, out _);
-            return !projectedPendingFullEject && projectedCharge > 0f;
+            CompProperties_QuantumStoragePack props = this.cachedProps ?? this.Props;
+            int storedUnits = this.cachedStoredUnitCount;
+            if (storedUnits >= props.maxUnits
+                || this.cachedStoredMass >= props.maxMassKg - 0.0001f)
+            {
+                return false;
+            }
+
+            if (storedUnits == 0)
+            {
+                return this.storedCharge >= props.chargeWatts - 0.001f;
+            }
+
+            return this.storedCharge > 0f;
         }
     }
 
@@ -347,12 +364,9 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
     {
         get
         {
-            if (this.storedMassDirty)
+            if (this.storedContentsDirty)
             {
-                this.cachedStoredMass = this.innerContainer == null
-                    ? 0f
-                    : MassUtility.CalculateTotalMass(this.innerContainer.InnerListForReading);
-                this.storedMassDirty = false;
+                this.RefreshStoredTotals();
             }
 
             return this.cachedStoredMass;
@@ -361,26 +375,54 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
     internal void Notify_StoredMassChanged()
     {
-        this.storedMassDirty = true;
+        this.storedContentsDirty = true;
     }
 
     public int StoredUnitCount
     {
         get
         {
-            if (this.innerContainer == null)
+            if (this.storedContentsDirty)
             {
-                return 0;
+                this.RefreshStoredTotals();
             }
 
-            int count = 0;
+            return this.cachedStoredUnitCount;
+        }
+    }
+
+    private void RefreshStoredTotals()
+    {
+        float totalMass = 0f;
+        int totalUnits = 0;
+        float minUnitMass = float.PositiveInfinity;
+
+        if (this.innerContainer != null)
+        {
             List<Thing> list = this.innerContainer.InnerListForReading;
             for (int i = 0; i < list.Count; i++)
             {
-                count += list[i].stackCount;
+                Thing thing = list[i];
+                if (thing == null)
+                {
+                    continue;
+                }
+
+                float unitMass = thing.GetStatValue(StatDefOf.Mass);
+                int stackCount = thing.stackCount;
+                totalUnits += stackCount;
+                totalMass += unitMass * stackCount;
+                if (unitMass < minUnitMass)
+                {
+                    minUnitMass = unitMass;
+                }
             }
-            return count;
         }
+
+        this.cachedStoredMass = totalMass;
+        this.cachedStoredUnitCount = totalUnits;
+        this.cachedMinUnitMass = minUnitMass;
+        this.storedContentsDirty = false;
     }
 
     private QuantumPackThingOwner InnerContainer
@@ -680,8 +722,8 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
 
     public void GetProjectedCharge(out float projectedCharge, out bool projectedIsCharged)
     {
-        this.ComputeProjectedState(out projectedCharge, out _, out _);
-        projectedIsCharged = projectedCharge >= this.Props.chargeWatts - 0.001f;
+        projectedCharge = this.storedCharge;
+        projectedIsCharged = projectedCharge >= (this.cachedProps ?? this.Props).chargeWatts - 0.001f;
     }
 
     private void ComputeProjectedState(
@@ -803,20 +845,30 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             return 0;
         }
 
-        if (this.parent is IStoreSettingsParent storage && !storage.GetStoreSettings().AllowedToAccept(item))
+        if (this.storedDef != null && item.def != this.storedDef)
         {
             return 0;
         }
 
-        this.ComputeProjectedState(
-            out float projectedCharge,
-            out bool projectedPendingFullEject,
-            out _
-        );
+        if (this.pendingFullEject || this.storedCharge <= 0f)
+        {
+            return 0;
+        }
 
-        if ((this.StoredUnitCount == 0 && projectedCharge < this.Props.chargeWatts - 0.001f)
-            || projectedCharge <= 0f
-            || projectedPendingFullEject)
+        if (this.storedContentsDirty)
+        {
+            this.RefreshStoredTotals();
+        }
+
+        CompProperties_QuantumStoragePack props = this.cachedProps ?? this.Props;
+        int storedUnits = this.cachedStoredUnitCount;
+        if (storedUnits == 0 && this.storedCharge < props.chargeWatts - 0.001f)
+        {
+            return 0;
+        }
+
+        int remainingUnits = props.maxUnits - storedUnits;
+        if (remainingUnits <= 0)
         {
             return 0;
         }
@@ -831,18 +883,12 @@ public class CompQuantumStoragePack : ThingComp, IThingHolder
             return 0;
         }
 
-        if (this.storedDef != null && item.def != this.storedDef)
+        if (this.parent is IStoreSettingsParent storage && !storage.GetStoreSettings().AllowedToAccept(item))
         {
             return 0;
         }
 
-        int remainingUnits = this.Props.maxUnits - this.StoredUnitCount;
-        if (remainingUnits <= 0)
-        {
-            return 0;
-        }
-
-        float remainingMass = this.Props.maxMassKg - this.StoredMass;
+        float remainingMass = props.maxMassKg - this.cachedStoredMass;
         float unitMass = item.GetStatValue(StatDefOf.Mass);
 
         int maxByMass;

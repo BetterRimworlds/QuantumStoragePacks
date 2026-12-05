@@ -166,6 +166,39 @@ public static class QuantumStoragePackUtility
         return thing?.TryGetComp<CompQuantumStoragePack>();
     }
 
+    private static readonly Dictionary<ThingDef, bool> PackCompDefCache = new();
+
+    private static bool DefHasPackComp(ThingDef def)
+    {
+        if (def == null)
+        {
+            return false;
+        }
+
+        if (PackCompDefCache.TryGetValue(def, out bool hasPackComp))
+        {
+            return hasPackComp;
+        }
+
+        bool found = false;
+        List<CompProperties> comps = def.comps;
+        if (comps != null)
+        {
+            for (int i = 0; i < comps.Count; i++)
+            {
+                Type compClass = comps[i]?.compClass;
+                if (compClass != null && typeof(CompQuantumStoragePack).IsAssignableFrom(compClass))
+                {
+                    found = true;
+                    break;
+                }
+            }
+        }
+
+        PackCompDefCache[def] = found;
+        return found;
+    }
+
     public static bool IsQuantumStoragePackOrWrapper(Thing thing)
     {
         if (thing == null)
@@ -178,28 +211,12 @@ public static class QuantumStoragePackUtility
             return true;
         }
 
-        if (thing is MinifiedThing minified && IsQuantumStoragePackOrWrapper(minified.InnerThing))
+        if (thing is MinifiedThing minified)
         {
-            return true;
+            return IsQuantumStoragePackOrWrapper(minified.InnerThing);
         }
 
-        if (thing is ThingWithComps withComps && withComps.GetComp<CompQuantumStoragePack>() != null)
-        {
-            return true;
-        }
-
-        if (thing.def?.comps != null)
-        {
-            for (int i = 0; i < thing.def.comps.Count; i++)
-            {
-                if (thing.def.comps[i].compClass == typeof(CompQuantumStoragePack))
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return DefHasPackComp(thing.def);
     }
 
     public static bool IsInsideQuantumStoragePack(Thing thing)
