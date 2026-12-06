@@ -17,6 +17,9 @@
 
     <!-- Preserve your existing output root. -->
     <ModOutputRoot>/rimworld/1.2/Mods/QuantumStoragePacks</ModOutputRoot>
+
+    <!-- Git SHA-256 support -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)' == 'Release v1.2' ">
