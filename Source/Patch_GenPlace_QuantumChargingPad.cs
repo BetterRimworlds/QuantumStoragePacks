@@ -15,9 +15,67 @@ using Verse;
 
 namespace BetterRimworlds.QuantumStoragePacks;
 
+internal static class QuantumChargingPadPlacementUtility
+{
+    internal static bool HasChargingPad(IntVec3 c, Rot4 rot, Map map, Thing thing)
+    {
+        if (map == null || thing?.def == null || thing.def.category != ThingCategory.Item)
+        {
+            return false;
+        }
+
+        if (thing.def.Size == IntVec2.One)
+        {
+            return c.InBounds(map) && c.GetEdifice(map) is Building_QuantumChargingPad;
+        }
+
+        foreach (IntVec3 cell in GenAdj.OccupiedRect(c, rot, thing.def.Size))
+        {
+            if (cell.InBounds(map) && cell.GetEdifice(map) is Building_QuantumChargingPad)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}
+
 /// <summary>
-/// Keeps ordinary items off charging pads while preserving the vanilla
-/// placement rules for quantum storage packs and every other thing category.
+/// Treats cells occupied by a Building_QuantumChargingPad as unusable during
+/// near/radius item placement so dropped or unloaded items do not land on pads,
+/// while leaving direct charging delivery intact.
+/// </summary>
+[HarmonyPatch]
+internal static class Patch_GenPlace_PlaceSpotQuality_QuantumChargingPad
+{
+    private static readonly Predicate<IntVec3> RejectCell = _ => false;
+
+    public static MethodBase TargetMethod()
+    {
+        return AccessTools.Method(typeof(GenPlace), "PlaceSpotQualityAt");
+    }
+
+    public static bool Prefix(
+        IntVec3 c,
+        Rot4 rot,
+        Map map,
+        Thing thing,
+        ref Predicate<IntVec3> extraValidator)
+    {
+        if (QuantumChargingPadPlacementUtility.HasChargingPad(c, rot, map, thing))
+        {
+            // Force PlaceSpotQualityAt to return Unusable without touching its private enum return type.
+            extraValidator = RejectCell;
+        }
+
+        return true;
+    }
+}
+
+/// <summary>
+/// Converts direct placement of ordinary items onto a charging pad into a near
+/// placement so callers use nearby floor instead of placing on the pad.
 /// </summary>
 [HarmonyPatch]
 internal static class Patch_GenPlace_QuantumChargingPad
@@ -29,8 +87,6 @@ internal static class Patch_GenPlace_QuantumChargingPad
             if (method.Name == nameof(GenPlace.TryPlaceThing)
                 && method.ReturnType == typeof(bool)
                 // The overload without the out result delegates to this one.
-                // Patch only the common implementation to avoid wrapping
-                // the placement validator twice.
                 && Array.Exists(
                     method.GetParameters(),
                     parameter => parameter.ParameterType == typeof(Thing).MakeByRefType()))
@@ -44,48 +100,20 @@ internal static class Patch_GenPlace_QuantumChargingPad
         Thing thing,
         IntVec3 center,
         Map map,
-        ref ThingPlaceMode mode,
-        ref Predicate<IntVec3> __6)
+        ref ThingPlaceMode mode)
     {
-        // Direct placement on a pad is converted to a searched placement so
-        // callers can use nearby floor instead of failing immediately.
-        if (mode == ThingPlaceMode.Direct)
+        if (mode == ThingPlaceMode.Direct
+            && !QuantumStoragePackUtility.IsQuantumStoragePackThing(thing)
+            && QuantumChargingPadPlacementUtility.HasChargingPad(
+                center,
+                thing?.def?.defaultPlacingRot ?? Rot4.North,
+                map,
+                thing))
         {
-            if (IsBlocked(thing, center, map))
-            {
-                mode = ThingPlaceMode.Near;
-            }
-            else
-            {
-                return true;
-            }
+            mode = ThingPlaceMode.Near;
         }
-
-        if (thing?.def?.category != ThingCategory.Item
-            || QuantumStoragePackUtility.IsQuantumStoragePackThing(thing)
-            || map == null)
-        {
-            return true;
-        }
-
-        // The predicate is positional argument 6 in every supported
-        // TryPlaceThing overload (after thing, center, map, mode, result,
-        // and placedAction). Typed refs are required for Harmony on RimWorld
-        // 1.2; its legacy argument array does not reliably write back.
-        Predicate<IntVec3> originalValidator = __6;
-        __6 = new Predicate<IntVec3>(cell => !IsBlocked(thing, cell, map)
-            && (originalValidator == null || originalValidator(cell)));
 
         return true;
-    }
-
-    private static bool IsBlocked(Thing thing, IntVec3 cell, Map map)
-    {
-        return thing?.def?.category == ThingCategory.Item
-            && !QuantumStoragePackUtility.IsQuantumStoragePackThing(thing)
-            && map != null
-            && cell.InBounds(map)
-            && cell.GetFirstThing<Building_QuantumChargingPad>(map) != null;
     }
 }
 
@@ -108,7 +136,7 @@ internal static class Patch_GenPlace_HaulPlaceBlocker_QuantumChargingPad
             && map != null
             && c.InBounds(map))
         {
-            __result = c.GetFirstThing<Building_QuantumChargingPad>(map);
+            __result = c.GetEdifice(map) as Building_QuantumChargingPad;
         }
     }
 }
